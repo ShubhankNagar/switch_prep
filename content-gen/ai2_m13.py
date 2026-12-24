@@ -25,7 +25,7 @@ Most enterprise backends in India and elsewhere run on Java. Companies adding AI
 
 ### Project setup
 
-Create a project on start.spring.io with Spring Web plus an AI model starter, or add the Spring AI BOM and a starter manually. Use the Spring AI version compatible with your Spring Boot version (the 1.x line targets Spring Boot 3.x; check the project's compatibility notes for newer lines).
+Create a project on start.spring.io with Spring Web plus an AI model starter, or add the Spring AI BOM and a starter manually. Use the Spring AI version compatible with your Spring Boot version (the 1.x line targets Spring Boot 3.x; check the project's compatibility notes for 2.x).
 
 ```xml
 <dependencyManagement>
@@ -59,13 +59,13 @@ spring:
     anthropic:
       api-key: ${ANTHROPIC_API_KEY}
       chat:
-        options:
-          model: claude-sonnet-4-5      # current model id from provider docs
-          temperature: 0.3
-          max-tokens: 800
+        model: claude-sonnet-5-6      # Spring AI 1.x: put these two under chat.options
+        max-tokens: 4000
 ```
 
-Want it free and local? Swap to `spring-ai-starter-model-ollama` with `spring.ai.ollama.chat.options.model: qwen2.5:7b`. Your code doesn't change: that's the portability benefit.
+Don't set `temperature`. Current Claude models reject it, and Spring AI 2.x ignores it with a warning. If you see a 400 about temperature, you're on an older Spring AI that sends one by default: upgrade, or use a model that accepts it.
+
+Want it free and local? Swap to `spring-ai-starter-model-ollama` and set its model to `qwen2.5:7b`. Your code doesn't change: that's the portability benefit.
 
 ### ChatClient: the fluent API
 
@@ -108,7 +108,7 @@ Override options per request:
 ```java
 chatClient.prompt()
     .user("Classify: " + ticket)
-    .options(ChatOptions.builder().temperature(0.0).maxTokens(20).build())
+    .options(ChatOptions.builder().model("claude-haiku-5-5").build())   // a small model is enough here
     .call().content();
 ```
 
@@ -153,8 +153,9 @@ The default auto-configured `ChatMemory` keeps a sliding window of recent messag
 
 ```python
 # Python (module 7)
-client.messages.create(model=MODEL, max_tokens=800, system=SYS,
-                       messages=[{"role": "user", "content": q}]).content[0].text
+msg = client.messages.create(model=MODEL, max_tokens=4000, system=SYS,
+                             messages=[{"role": "user", "content": q}])
+"".join(b.text for b in msg.content if b.type == "text")
 ```
 
 ```java
@@ -209,7 +210,6 @@ private Resource classifyPrompt;
 String label = chatClient.prompt()
     .system(s -> s.text(classifyPrompt).param("labels", "BILLING, DELIVERY, RETURNS, OTHER"))
     .user(ticketText)
-    .options(ChatOptions.builder().temperature(0.0).build())
     .call().content();
 ```
 

@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { DOCUMENT, isPlatformBrowser } from '@angular/common';
+import { Injectable, PLATFORM_ID, computed, effect, inject, signal } from '@angular/core';
 import { Observable, firstValueFrom, timeout } from 'rxjs';
 import { API_BASE } from './api.config';
 import { TOKEN_KEY } from './auth.interceptor';
@@ -18,6 +19,8 @@ interface PendingChanges { keys: string[]; attempts: QuizAttempt[]; startDate: b
 
 interface LocalState {
   startDate: string;
+  /** True once the learner chose the date. Until then, and until something is tracked, day 1 is always today. */
+  startChosen?: boolean;
   items: Record<string, ProgressItem>;
   attempts: QuizAttempt[];
   theme?: 'light' | 'dark';
@@ -84,6 +87,9 @@ export class ProgressService {
     this.pendingKeys().length + this.pendingAttempts().length + (this.pendingStartDate() ? 1 : 0));
 
   private connecting?: Promise<void>;
+  private startChosen = false;
+  /** Something is saved here or an account is signed in, so "home" is the dashboard instead of the landing page. */
+  readonly returning = computed(() => !!this.user() || Object.keys(this.items()).length > 0 || this.attempts().length > 0);
 
   /** Day number in the 74-day journey (1-60 study plan, 61-74 final round). */
   readonly currentDay = computed(() => {
@@ -118,10 +124,12 @@ export class ProgressService {
   });
 
   constructor() {
+    if (!isPlatformBrowser(inject(PLATFORM_ID))) return; // prerendering: pages are drawn as a new visitor sees them
+    const root = inject(DOCUMENT).documentElement;
     this.loadLocal();
     this.resumeSession();
     effect(() => this.saveLocal());
-    effect(() => document.documentElement.setAttribute('data-theme', this.theme()));
+    effect(() => root.setAttribute('data-theme', this.theme()));
     void this.init();
   }
 
@@ -148,7 +156,7 @@ export class ProgressService {
 
   /** Items saved in this browser while signed out (offered for upload after signing in). */
   offlineItemCount(): number {
-    return Object.keys(this.readLocal(STORAGE_KEY)?.items ?? {}).length;
+    return Object.keys(this.readLocal(STORAGE_KEY)?.items ?? {}).filter(k => !k.startsWith('pref:')).length;
   }
 
   // ---------- mutations ----------
@@ -165,7 +173,11 @@ export class ProgressService {
     this.update(key, section, { note });
   }
 
+  /** When something was last changed here by hand, as opposed to loaded from storage or the server. */
+  changedAt = 0;
+
   update(key: string, section: Section, patch: { done?: boolean; revise?: boolean; note?: string }): void {
+    this.changedAt = Date.now();
     const now = new Date().toISOString();
     const prev = this.items()[key] ?? { key, section, done: false, revise: false };
     const next: ProgressItem = { ...prev, section, updatedAt: now };
@@ -202,6 +214,7 @@ export class ProgressService {
 
   setStartDate(date: string): void {
     this.startDate.set(date);
+    this.startChosen = true;
     if (this.mode() !== 'server') return;
     if (!this.online()) {
       this.pendingStartDate.set(true);
@@ -534,7 +547,9 @@ export class ProgressService {
     const state = this.readLocal(STORAGE_KEY);
     this.items.set(state?.items ?? {});
     this.attempts.set(state?.attempts ?? []);
-    this.startDate.set(state?.startDate ?? todayIso());
+    // someone who only read a page weeks ago starts on day 1, not days behind a plan they never began
+    this.startChosen = !!state && (!!state.startChosen || this.returning());
+    this.startDate.set(this.startChosen ? state!.startDate : todayIso());
     const prefersDark = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
     this.theme.set(state?.theme ?? (prefersDark ? 'dark' : 'light'));
   }
@@ -542,6 +557,7 @@ export class ProgressService {
   private saveLocal(): void {
     const state: LocalState = {
       startDate: this.startDate(), items: this.items(), attempts: this.attempts(), theme: this.theme(),
+      startChosen: this.startChosen || this.returning(),
     };
     if (this.user()) {
       state.pending = {

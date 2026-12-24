@@ -12,6 +12,8 @@ Re-run after changing content: python3 content-gen/build_focus.py
 """
 import json, pathlib, re
 
+from content_files import AI_COURSE_FILES, ROUND_FILES, SUBJECT_FILES, TRAP_FILES
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 C = ROOT / "frontend/public/content"
 
@@ -30,10 +32,15 @@ dsa = sorted(load("dsa-part1.json", {"patterns": []})["patterns"] + load("dsa-pa
 hld = load("system-design-hld.json", {"concepts": [], "caseStudies": []})
 lld = load("system-design-lld.json", {"fundamentals": [], "problems": []})
 senior_sd = load("system-design-senior.json", {"topics": []})["topics"]
-subjects = {s["id"]: s for f in ("core-backend.json", "core-cs.json", "core-senior-1.json", "core-senior-2.json")
+subjects = {s["id"]: s for f in SUBJECT_FILES
             for s in load(f, {"subjects": []})["subjects"]}
-traps = load("traps-1.json", {"traps": []})["traps"] + load("traps-2.json", {"traps": []})["traps"]
-rounds = sorted(load("rounds.json", {"rounds": []})["rounds"], key=lambda r: r["order"])
+all_traps = [t for f in TRAP_FILES for t in load(f, {"traps": []})["traps"]]
+all_rounds = sorted((r for f in ROUND_FILES for r in load(f, {"rounds": []})["rounds"]), key=lambda r: r["order"])
+# the AI engineer items have a tier of their own, so tiers 1 and 2 stay the backend list
+traps, ai_traps = [t for t in all_traps if t["area"] != "ai-engineering"], [t for t in all_traps if t["area"] == "ai-engineering"]
+rounds, ai_rounds = [r for r in all_rounds if r.get("track") != "ai"], [r for r in all_rounds if r.get("track") == "ai"]
+sprint_modules = [m for f in AI_COURSE_FILES for m in load(f, {"modules": []})["modules"] if m.get("track") == "sprint"]
+labs = load("ai-labs.json", {"labs": []})["labs"]
 
 def dsa_item(p, q):
     return {"key": f"dsa:{q['id']}", "title": f"{q['title']} ({q['difficulty']})", "link": f"/dsa/{p['id']}/{q['id']}",
@@ -163,6 +170,25 @@ tier2 = [
           [round_item(r) for r in rounds if r["id"] not in ROUNDS_T1]),
 ]
 
+# ---------- AI engineer ----------
+AI_LESSONS = ["s1-llm", "s1-structured", "s2-hybrid", "s2-ragqa", "s3-errors", "s3-judge", "s3-stats", "s4-agentloop", "s4-tools",
+              "s5-security", "s5-observability", "s6-inference", "s7-design", "s7-story"]
+AI_LABS = ["retry-backoff", "chunker", "rrf-fusion", "is-it-better", "agent-loop", "attention"]
+AI_QA = [1, 2, 4, 9, 10, 12, 13, 15, 20, 21, 22, 25, 29, 30, 31, 32, 33, 37, 38, 39, 41, 45, 47, 55, 56, 57, 61, 63, 65, 67]
+tier_ai = [
+    group("ai-ideas", "The ideas behind most questions", "Short lessons. If you can explain these fourteen aloud, you can hold a depth round.",
+          [{"key": f"ai:{l['id']}", "title": l["title"], "link": f"/ai/{m['id']}/{l['id']}", "kind": f"{l['minutes']} min", "why": first_sentence(l["idea"], 170)}
+           for m in sprint_modules for l in m["lessons"] if l["id"] in AI_LESSONS]),
+    group("ai-qa", "Questions that keep coming back", "Answer aloud before you open them. Two minutes each.",
+          [{"key": f"qa:{q['id']}", "title": q["q"], "link": f"/core/ai-engineer-interview?view=qa&qa={q['id']}", "kind": q["level"]}
+           for q in subjects["ai-engineer-interview"]["qa"] if int(q["id"].split("-")[1]) in AI_QA]),
+    group("ai-labs", "Code you may be asked to write", "From a blank page, in under 20 minutes each.",
+          [{"key": f"lab:{l['id']}", "title": l["title"], "link": f"/labs/{l['id']}", "kind": "Lab", "why": first_sentence(l["why"], 170)}
+           for l in labs if l["id"] in AI_LABS]),
+    group("ai-traps", "Traps in AI interviews", "Common beliefs that sound right and cost points.", [trap_item(t) for t in ai_traps]),
+    group("ai-rounds", "How AI rounds are scored", "Read the rubric first, then practise what earns points.", [round_item(r) for r in ai_rounds]),
+]
+
 focus = {
     "intro": "**Learn less, master more.** This list is the short version of the whole site: what most product companies "
              "actually ask in 2026-27, picked from the research behind the Interview Rounds guide. Finish **Tier 1** before "
@@ -175,6 +201,9 @@ focus = {
         {"id": "tier-2", "title": "Tier 2 · Should know",
          "description": "Once Tier 1 is mostly green, widen your range with these.",
          "groups": [g for g in tier2 if g]},
+        {"id": "tier-ai", "title": "AI engineer",
+         "description": "The short list for AI engineer interviews. The 8-week sprint covers all of it, in order.",
+         "groups": [g for g in tier_ai if g]},
     ],
 }
 (C / "focus.json").write_text(json.dumps(focus, ensure_ascii=False, indent=1))

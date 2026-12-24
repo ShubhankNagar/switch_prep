@@ -1,24 +1,23 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, linkedSignal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { sectionOfKey } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
-import { FocusTier, Section } from '../core/models';
+import { FocusTier } from '../core/models';
 import { ProgressService } from '../core/progress.service';
+import { TrackService } from '../core/track.service';
 import { MarkdownPipe } from '../shared/markdown.pipe';
 import { DoneToggle, LinkPipe, ProgressBar, ReviseToggle } from '../shared/ui';
-
-const SECTION_BY_PREFIX: [string, Section][] = [
-  ['dsa:', 'dsa'], ['sd:', 'sd'], ['note:', 'core'], ['qa:', 'core'], ['fr:', 'final'], ['ai', 'ai'],
-  ['trap:', 'traps'], ['round:', 'rounds'], ['plan:', 'plan'],
-];
-export const sectionOf = (key: string): Section => SECTION_BY_PREFIX.find(([p]) => key.startsWith(p))?.[1] ?? 'core';
+import { PageHead } from '../shared/page-head';
 
 @Component({
   selector: 'app-focus',
-  imports: [RouterLink, MarkdownPipe, DoneToggle, ReviseToggle, ProgressBar, LinkPipe],
+  imports: [RouterLink, MarkdownPipe, DoneToggle, ReviseToggle, ProgressBar, LinkPipe, PageHead],
   template: `
-    <h1>High-yield focus</h1>
+    <app-page-head art="focus">
+      <h1>High-yield focus</h1>
+      @if (file(); as f) { <div class="md intro" [innerHTML]="f.intro | md"></div> }
+    </app-page-head>
     @if (file(); as f) {
-      <div class="md intro" [innerHTML]="f.intro | md"></div>
       <div class="tabs">
         @for (t of f.tiers; track t.id) {
           <button [class.active]="tierId() === t.id" (click)="tierId.set(t.id)">
@@ -59,11 +58,12 @@ export const sectionOf = (key: string): Section => SECTION_BY_PREFIX.find(([p]) 
 export class FocusPage {
   protected progress = inject(ProgressService);
   private content = inject(ContentService);
-  private res = resource({ loader: () => this.content.focus() });
+  private res = this.content.use(this.content.focus);
   protected file = computed(() => this.res.value());
-  protected tierId = signal('tier-1');
+  private track = inject(TrackService);
+  protected tierId = linkedSignal<string>(() => (this.track.isAi() ? 'tier-ai' : 'tier-1'));
   protected tier = computed(() => this.file()?.tiers.find(t => t.id === this.tierId()) ?? this.file()?.tiers[0]);
-  section = sectionOf;
+  section = sectionOfKey;
   totalIn(t: FocusTier) { return t.groups.reduce((n, g) => n + g.items.length, 0); }
   doneIn(t: FocusTier) { return t.groups.reduce((n, g) => n + this.doneOf(g.items), 0); }
   doneOf(items: { key: string }[]) { return this.progress.countDone(items.map(i => i.key)); }

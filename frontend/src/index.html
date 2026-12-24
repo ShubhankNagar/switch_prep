@@ -2,34 +2,42 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>SwitchPrep · Service to Product Company in 60 Days</title>
-  <base href="./">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Free interview prep and progress tracker for Java / Spring Boot developers: a 60-day plan, DSA with Java solutions, system design, core subjects, common traps, real final-round questions and an AI engineer course.">
-  <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#141415" media="(prefers-color-scheme: dark)">
-  <meta property="og:type" content="website">
-  <meta property="og:title" content="SwitchPrep · Service to Product Company in 60 Days">
-  <meta property="og:description" content="A 60-day interview plan with DSA, system design, core subjects, common traps and real final-round questions, all in one place, with progress tracking.">
-  <meta name="twitter:card" content="summary">
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <!-- replaced for the address the site is served from: ng build --base-href -->
+  <base href="/">
+  <title>SwitchPrep</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef0fa" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#11143a" media="(prefers-color-scheme: dark)">
+  <!-- Browsers keep a tab icon for a long time: raise ?v= whenever the drawing changes -->
+  <link rel="icon" href="favicon.ico?v=4" sizes="32x32">
+  <link rel="icon" href="favicon.svg?v=4" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="application-name" content="SwitchPrep">
+  <meta name="apple-mobile-web-app-title" content="SwitchPrep">
+  <link rel="manifest" href="manifest.webmanifest">
   <script>
-    // Apply the saved theme before the app starts, so dark mode does not flash white on load.
+    // Runs before anything is drawn: the saved theme, so dark mode does not flash white, and the right page.
     (function () {
-      var theme;
-      try { theme = (JSON.parse(localStorage.getItem('switchprep.v1') || '{}') || {}).theme; } catch (e) {}
-      if (theme !== 'light' && theme !== 'dark') {
-        theme = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-      }
-      document.documentElement.setAttribute('data-theme', theme);
+      var saved = {}, home = document.baseURI, root = document.documentElement;
+      try { saved = JSON.parse(localStorage.getItem('switchprep.v1') || '{}') || {}; } catch (e) {}
+      var dark = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
+      root.setAttribute('data-theme', saved.theme === 'light' || saved.theme === 'dark' ? saved.theme : dark ? 'dark' : 'light');
+      if (location.href.split(/[?#]/)[0] !== home) return;
+      // links from before the site had real addresses: #/dsa/arrays
+      if (location.hash.indexOf('#/') === 0) location.replace(home + location.hash.slice(2));
+      // people who have started want their day, not the introduction
+      else if (saved.startChosen || Object.keys(saved.items || {}).length || localStorage.getItem('switchprep.token')) location.replace(home + 'dashboard/' + location.search);
     })();
   </script>
-  <script src="config.js"></script>
+  <script defer src="config.js"></script>
 </head>
 <body>
   <app-root>
-    <div class="boot">SwitchPrep</div>
+    <div class="boot" role="status" aria-label="Loading SwitchPrep">
+      <div class="topbar"><span class="brand"><span class="brand-mark"></span>SwitchPrep</span></div>
+      <div class="skeleton"><span class="sk sk-title"></span><span class="sk"></span><span class="sk"></span><span class="sk sk-short"></span></div>
+    </div>
   </app-root>
-  <noscript>SwitchPrep needs JavaScript to run. Please enable it in your browser.</noscript>
+  <noscript><p class="noscript">You can read every page without JavaScript. Tracking your progress, quizzes and the dashboard need it switched on.</p></noscript>
 </body>
 </html>

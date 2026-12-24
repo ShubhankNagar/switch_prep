@@ -47,7 +47,8 @@ public record AppProperties(boolean production, Jwt jwt, Cors cors, Auth auth, L
         }
     }
 
-    /** Per-user caps that keep one account from filling a small shared database. */
-    public record Limits(int maxProgressItems, long maxNoteCharsTotal, int maxQuizAttempts, long maxRequestBytes) {
+    /** Per-user caps that keep one account from filling a small shared database, or keeping a small server busy. */
+    public record Limits(int maxProgressItems, long maxNoteCharsTotal, int maxQuizAttempts, long maxRequestBytes,
+                         int requestsPerMinute, int signInsPerMinute) {
     }
 }

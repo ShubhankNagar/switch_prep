@@ -1,21 +1,25 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
 import { ProgressService, todayIso } from '../core/progress.service';
+import { TrackService } from '../core/track.service';
 import { TRAP_AREAS, TrapCard, trapOfTheDay } from '../shared/trap-card';
 import { ProgressBar } from '../shared/ui';
 import { Icon } from '../shared/icon';
+import { PageHead } from '../shared/page-head';
 
 @Component({
   selector: 'app-traps',
-  imports: [Icon, FormsModule, RouterLink, TrapCard, ProgressBar],
+  imports: [Icon, FormsModule, RouterLink, TrapCard, ProgressBar, PageHead],
   template: `
-    <h1>Common traps</h1>
-    <p class="muted">The questions and scenarios most candidates get wrong, picked from what interviewers repeatedly
-      probe. Commit to an answer first, then reveal. Each one you beat is a point most other candidates lose.</p>
-    <app-progress-bar [done]="doneCount()" [total]="traps().length" />
+    <app-page-head art="traps">
+      <h1>Common traps</h1>
+      <p class="muted">The questions and scenarios most candidates get wrong, picked from what interviewers repeatedly
+        probe. Commit to an answer first, then reveal. Each one you beat is a point most other candidates lose.</p>
+      <app-progress-bar [done]="doneCount()" [total]="traps().length" />
+    </app-page-head>
 
     @if (daily(); as t) {
       <h2 class="section-title">Trap of the day</h2>
@@ -53,8 +57,9 @@ import { Icon } from '../shared/icon';
 export class TrapsPage {
   protected progress = inject(ProgressService);
   private content = inject(ContentService);
+  private track = inject(TrackService);
   area = input<string>();
-  private res = resource({ loader: () => this.content.traps() });
+  private res = this.content.use(this.content.traps);
   protected traps = computed(() => this.res.value() ?? []);
   protected key = keys.trap;
   protected areaSel = signal('');
@@ -70,7 +75,7 @@ export class TrapsPage {
 
   areaName(a: string) { return TRAP_AREAS[a] ?? a; }
   protected doneCount = computed(() => this.progress.countDone(this.traps().map(t => keys.trap(t.id))));
-  protected daily = computed(() => trapOfTheDay(this.traps(), k => this.progress.isDone(k), todayIso()));
+  protected daily = computed(() => trapOfTheDay(this.traps(), k => this.progress.isDone(k), todayIso(), this.track.isAi()));
   protected areas = computed(() => Object.keys(TRAP_AREAS)
     .map(id => {
       const list = this.traps().filter(t => t.area === id);

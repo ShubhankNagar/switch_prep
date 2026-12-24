@@ -1,4 +1,4 @@
-# Deploys the Angular app to GitHub Pages on every push to main. Browser-only (progress in localStorage) unless the
+# Deploys the Angular app to GitHub Pages on every push to main, after the tests pass. Browser-only (progress in localStorage) unless the
 # two repository variables below point it at an API.
 # Enable it in the repo: Settings > Pages > Source: GitHub Actions.
 name: Deploy frontend to GitHub Pages
@@ -18,7 +18,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
   build:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +43,16 @@ jobs:
         run: |
           printf "window.SWITCHPREP_API = '%s';\nwindow.SWITCHPREP_GOOGLE_CLIENT_ID = '%s';\n" \
             "$API_URL" "$GOOGLE_CLIENT_ID" > frontend/public/config.js
-      - run: npx ng build
+      # The address of the site, also when a custom domain is set: https://host/path
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Build
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+          BASE_PATH: ${{ steps.pages.outputs.base_path }}
+          # optional repository variable: the code Search Console gives for its "HTML tag" check
+          GOOGLE_SITE_VERIFICATION: ${{ vars.GOOGLE_SITE_VERIFICATION }}
+        run: SITE_URL="${BASE_URL%/}/" npm run build -- --base-href "${BASE_PATH%/}/"
         working-directory: frontend
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -52,3 +66,13 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      # The pages people arrive on answer, and a wrong address is a 404 that still shows the site
+      - name: Check the live site
+        env:
+          SITE: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          site="${SITE%/}"
+          for path in / /dsa/ /core/java/ /dashboard/ /sitemap.xml /ngsw.json /manifest.webmanifest; do
+            curl -fsS --retry 5 --retry-delay 10 --retry-all-errors -o /dev/null -w "%{http_code} $path\n" "$site$path"
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$site/no-such-page/")" = 404

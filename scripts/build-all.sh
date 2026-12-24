@@ -6,7 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
 cd "$ROOT/frontend"
 npm ci
-npx ng build
+npm run build
 
 rm -rf "$ROOT/backend/src/main/resources/static"
 mkdir -p "$ROOT/backend/src/main/resources/static"

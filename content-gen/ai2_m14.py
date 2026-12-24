@@ -266,7 +266,7 @@ Below are frequently asked AI system design prompts with **condensed model answe
 
 ### Common follow-up questions and crisp answers
 
-- **"How do you reduce hallucinations?"** Ground with retrieval, require citations and verify them, allow "don't know", lower temperature, post-check claims, evaluate faithfulness.
+- **"How do you reduce hallucinations?"** Ground with retrieval, require citations and verify them, allow "don't know", post-check claims, evaluate faithfulness.
 - **"How do you choose a model?"** Build an eval set; test several tiers; pick the cheapest that meets quality and latency; route per task; keep the provider abstracted.
 - **"How would you handle a provider outage?"** Gateway with timeouts, retries, fallback model evaluated in advance, circuit breaker, graceful degradation.
 - **"How do you know your change improved things?"** Offline evals with case-level diffs, then A/B test on online metrics.

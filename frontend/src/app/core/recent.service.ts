@@ -1,5 +1,5 @@
-import { Injectable, effect, inject, signal, untracked } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import { isPlatformBrowser } from '@angular/common';
+import { Injectable, PLATFORM_ID, effect, inject, signal, untracked } from '@angular/core';
 import { Router } from '@angular/router';
 
 const RECENT_KEY = 'switchprep.recent';
@@ -14,20 +14,19 @@ export interface RecentPage { url: string; title: string; at: string; }
 @Injectable({ providedIn: 'root' })
 export class RecentService {
   private router = inject(Router);
-  private title = inject(Title);
+  private platform = inject(PLATFORM_ID);
   readonly pages = signal<RecentPage[]>(this.read());
 
   /**
-   * Call from a detail page's constructor. Whenever `label` returns a name, it becomes the browser tab title
-   * and the page is remembered as recently studied.
+   * Call from a detail page's constructor. Whenever `label` returns a name, the page is remembered as recently studied.
    */
   track(label: () => string | undefined): void {
+    if (!isPlatformBrowser(this.platform)) return;
     effect(() => {
       const name = label();
       if (!name) return;
       // untracked: remember() reads and writes `pages`, which must not re-run this effect
       untracked(() => {
-        this.title.setTitle(`${name} · SwitchPrep`);
         this.remember(this.router.url, name);
       });
     });

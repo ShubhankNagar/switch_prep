@@ -7,6 +7,7 @@ Interviewers decide quickly whether you know the answer; lead with the conclusio
 NOTES: per note chapter ("subject:noteId"), `takeaways` (what to remember) and `check` (self-test questions with a short
 answer, for active recall). Defined in learn_core_notes.py.
 """
+from ai3_questions import QUESTIONS as AI_QUESTIONS
 from learn_core_notes import NOTES
 from learn_core_notes2 import NOTES as CLASSIC_NOTES
 
@@ -269,3 +270,7 @@ DUP_OF = {
     "sql-051": "dbms-003", "lead-017": "hr-011", "dbms-009": "spring-boot-030",
 }
 EXTRA_CORE = ["spring-boot-061"]   # Spring Boot 4: new since the focus list was built
+
+# AI engineer question bank (ai3_questions.py): every question has its short answer there and belongs to the core set
+QA_SHORT |= {q["id"]: q["short"] for q in AI_QUESTIONS}
+EXTRA_CORE += [q["id"] for q in AI_QUESTIONS]

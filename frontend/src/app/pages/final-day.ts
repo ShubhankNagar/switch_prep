@@ -1,19 +1,21 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
 import { RecentService } from '../core/recent.service';
 import { QA } from '../core/models';
 import { ProgressService } from '../core/progress.service';
+import { SeoService, plainText } from '../core/seo.service';
 import { CodePipe, MarkdownPipe } from '../shared/markdown.pipe';
 import { QaList } from '../shared/qa-list';
 import { Quiz } from '../shared/quiz';
+import { PageFoot } from '../shared/page-foot';
 import { DoneToggle, NoteBox, PageState, ReviseToggle } from '../shared/ui';
 import { Icon } from '../shared/icon';
 
 @Component({
   selector: 'app-final-day',
-  imports: [Icon, RouterLink, MarkdownPipe, CodePipe, Quiz, QaList, DoneToggle, ReviseToggle, NoteBox, PageState],
+  imports: [Icon, RouterLink, MarkdownPipe, CodePipe, Quiz, QaList, DoneToggle, ReviseToggle, NoteBox, PageState, PageFoot],
   template: `
     <a routerLink="/final-round" class="back">← Final round</a>
     @if (data(); as d) {
@@ -29,8 +31,7 @@ import { Icon } from '../shared/icon';
       <div [hidden]="tab() !== 'mcq'">
         <app-quiz [questions]="d.day.mcqs" [quizKey]="quizKey()" [timed]="true" [secondsPerQuestion]="72" />
       </div>
-      @switch (tab()) {
-        @case ('coding') {
+      <div [hidden]="tab() !== 'coding'">
           @for (c of d.day.coding; track c.id; let i = $index) {
             <section class="card coding" [id]="'item-' + c.id" [class.done]="isDone(c.id)" [class.target]="c.id === item()">
               <div class="card-head">
@@ -53,24 +54,20 @@ import { Icon } from '../shared/icon';
               </div>
               @if (shown(c.id, 'h1')) { <p class="hint"><app-icon name="lightbulb" />{{ c.hints[0] }}</p> }
               @if (shown(c.id, 'h2')) { <p class="hint"><app-icon name="lightbulb" />{{ c.hints[1] }}</p> }
-              @if (shown(c.id, 'sol')) {
+              <div [hidden]="!shown(c.id, 'sol')">
                 <div class="md" [innerHTML]="c.explanation | md"></div>
                 <p><b>Time:</b> {{ c.time }} · <b>Space:</b> {{ c.space }}</p>
                 <div [innerHTML]="c.solution | code"></div>
-              }
+              </div>
               <app-note-box [key]="k(c.id)" section="final" />
             </section>
           }
-        }
-        @case ('theory') {
+      </div>
+      <div [hidden]="tab() !== 'theory'">
           <p class="muted">Answer each out loud first (as you would in the interview), then open the model answer.</p>
           <app-qa-list [items]="d.day.theory" section="final" [keyFn]="theoryKey" [openIds]="item() ? [item()!] : []" />
-        }
-      }
-      <div class="row">
-        @if (d.day.day > 1) { <a class="btn" [routerLink]="['/final-round', d.day.day - 1]">← Day {{ d.day.day - 1 }}</a> }
-        @if (d.day.day < d.count) { <a class="btn primary" [routerLink]="['/final-round', d.day.day + 1]">Day {{ d.day.day + 1 }} →</a> }
       </div>
+      <app-page-foot [prev]="d.prev" [next]="d.next" />
     } @else {
       <app-page-state [loading]="res.isLoading()" backLink="/final-round" backLabel="All final-round days" />
     }
@@ -81,7 +78,7 @@ export class FinalDayPage {
   private progress = inject(ProgressService);
   private progressKeys = keys;
   day = input.required<string>();
-  protected res = resource({ loader: () => this.content.finalRound() });
+  protected res = this.content.use(this.content.finalRound);
   /** ?tab=coding or ?tab=theory, from search and revision-list links. */
   tabParam = input<string>(undefined, { alias: 'tab' });
   /** ?item=<id>: the coding problem to scroll to, or the theory question to open. */
@@ -92,7 +89,8 @@ export class FinalDayPage {
   protected data = computed(() => {
     const all = this.res.value() ?? [];
     const d = all.find(x => x.day === Number(this.day()));
-    return d ? { day: d, count: all.length } : undefined;
+    const link = (n: number) => (all.some(x => x.day === n) ? { title: `Day ${n}`, link: `/final-round/${n}` } : undefined);
+    return d ? { day: d, prev: link(d.day - 1), next: link(d.day + 1) } : undefined;
   });
   protected quizKey = computed(() => keys.finalQuiz(Number(this.day())));
   protected theoryKey = (q: QA) => keys.final(q.id ?? q.q);
@@ -110,6 +108,11 @@ export class FinalDayPage {
     effect(() => {
       const id = this.item();
       if (id && this.data()) setTimeout(() => document.getElementById('item-' + id)?.scrollIntoView({ block: 'start' }));
+    });
+    inject(SeoService).describe(() => {
+      const d = this.data()?.day;
+      return d ? { title: `Interview questions, day ${d.day}: ${d.title}`,
+        description: plainText(`${d.mcqs.length} MCQs, ${d.coding.length} coding problems and ${d.theory.length} theory questions from real interviews. ${d.theme}`) } : { noindex: true };
     });
     inject(RecentService).track(() => {
       const d = this.data();

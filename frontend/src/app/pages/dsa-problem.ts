@@ -1,10 +1,13 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
+import { DsaProblem } from '../core/models';
 import { RecentService } from '../core/recent.service';
 import { ProgressService } from '../core/progress.service';
+import { SeoService, plainText } from '../core/seo.service';
 import { CodePipe, MarkdownPipe } from '../shared/markdown.pipe';
+import { PageFoot } from '../shared/page-foot';
 import { DoneToggle, NoteBox, PageState, ReviseToggle } from '../shared/ui';
 import { Icon } from '../shared/icon';
 
@@ -13,7 +16,7 @@ type Step = 0 | 1 | 2 | 3 | 4;
 
 @Component({
   selector: 'app-dsa-problem',
-  imports: [Icon, RouterLink, MarkdownPipe, CodePipe, DoneToggle, ReviseToggle, NoteBox, PageState],
+  imports: [Icon, RouterLink, MarkdownPipe, CodePipe, DoneToggle, ReviseToggle, NoteBox, PageState, PageFoot],
   template: `
     @if (data(); as d) {
       <a [routerLink]="['/dsa', d.pattern.id]" class="back">← {{ d.pattern.name }}</a>
@@ -81,10 +84,12 @@ type Step = 0 | 1 | 2 | 3 | 4;
           <h2>Approach</h2>
           @if (step() < 3) { <button class="btn small" (click)="step.set(3)">Show approach</button> }
         </div>
-        @if (step() >= 3) {
+        <!-- hidden rather than left out: search engines index the solution, and revealing it is instant -->
+        <div [hidden]="step() < 3">
           <div class="md" [innerHTML]="d.p.approach | md"></div>
           <p><b>Time:</b> {{ d.p.time }} · <b>Space:</b> {{ d.p.space }}</p>
-        } @else {
+        </div>
+        @if (step() < 3) {
           <p class="muted">Write your own plan first, even three lines, then compare.</p>
         }
       </section>
@@ -93,9 +98,8 @@ type Step = 0 | 1 | 2 | 3 | 4;
         <div class="card-head">
           <h2>Java solution</h2>
           @if (step() < 4) { <button class="btn small" (click)="step.set(4)">Show solution</button> }
-          @else { <button class="btn small" (click)="copy(d.p.solution)">{{ copied() ? 'Copied' : 'Copy' }}</button> }
         </div>
-        @if (step() >= 4) {
+        <div [hidden]="step() < 4">
           <div [innerHTML]="d.p.solution | code"></div>
           @if (coach(); as c) {
             <div class="coach-block bug">
@@ -111,15 +115,12 @@ type Step = 0 | 1 | 2 | 3 | 4;
               </div>
             }
           }
-        }
+        </div>
       </section>
 
       <section class="card"><app-note-box [key]="key()" section="dsa" /></section>
 
-      <div class="row">
-        @if (d.prev; as prev) { <a class="btn" [routerLink]="['/dsa', d.pattern.id, prev.id]">← {{ prev.title }}</a> }
-        @if (d.next; as next) { <a class="btn primary" [routerLink]="['/dsa', d.pattern.id, next.id]">{{ next.title }} →</a> }
-      </div>
+      <app-page-foot [prev]="d.prev" [next]="d.next" />
     } @else {
       <app-page-state [loading]="res.isLoading()" backLink="/dsa" backLabel="All DSA problems" />
     }
@@ -130,12 +131,11 @@ export class DsaProblemPage {
   protected progress = inject(ProgressService);
   pattern = input.required<string>();
   problem = input.required<string>();
-  protected res = resource({ loader: () => this.content.dsa() });
-  private coachRes = resource({ loader: () => this.content.dsaCoaching() });
+  protected res = this.content.use(this.content.dsa);
+  private coachRes = this.content.use(this.content.dsaCoaching);
 
   protected step = signal<Step>(0);
   protected showFollow = signal(false);
-  protected copied = signal(false);
   protected key = computed(() => keys.dsa(this.problem()));
   protected coach = computed(() => this.coachRes.value()?.[this.problem()]);
 
@@ -143,10 +143,22 @@ export class DsaProblemPage {
     const pattern = (this.res.value() ?? []).find(p => p.id === this.pattern());
     if (!pattern) return undefined;
     const i = pattern.problems.findIndex(p => p.id === this.problem());
-    return i < 0 ? undefined : { pattern, p: pattern.problems[i], prev: pattern.problems[i - 1], next: pattern.problems[i + 1] };
+    const link = (p?: DsaProblem) => p && { title: p.title, link: `/dsa/${pattern.id}/${p.id}` };
+    return i < 0 ? undefined : { pattern, p: pattern.problems[i], prev: link(pattern.problems[i - 1]), next: link(pattern.problems[i + 1]) };
   });
 
   constructor() {
+    inject(SeoService).describe(() => {
+      const d = this.data();
+      if (!d) return { noindex: true };
+      const names = d.p.companies.slice(0, 2).join(' and ');
+      return {
+        title: `${d.p.title}: approach and Java solution`,
+        description: plainText(`${d.p.difficulty} ${d.pattern.name} problem${names ? `, asked at ${names}` : ''}. ${d.p.summary}`),
+        crumbs: [['DSA', '/dsa'], [d.pattern.name, `/dsa/${d.pattern.id}`]],
+        schema: [{ '@type': 'TechArticle', headline: d.p.title, proficiencyLevel: d.p.difficulty, inLanguage: 'en', isAccessibleForFree: true }],
+      };
+    });
     inject(RecentService).track(() => {
       const d = this.data();
       return d ? d.p.title : undefined;
@@ -157,15 +169,10 @@ export class DsaProblemPage {
       const solved = untracked(() => this.progress.isDone(this.key()));
       this.step.set(solved ? 4 : 0);
       this.showFollow.set(false);
-      this.copied.set(false);
     });
   }
 
   nextHint() {
     this.step.update(s => (s < 4 ? s + 1 : s) as Step);
-  }
-
-  copy(text: string) {
-    navigator.clipboard?.writeText(text).then(() => this.copied.set(true));
   }
 }

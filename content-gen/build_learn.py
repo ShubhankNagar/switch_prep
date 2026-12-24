@@ -11,6 +11,8 @@ Run after editing any learn_*.py: python3 content-gen/build_learn.py
 """
 import json, pathlib, sys
 
+from content_files import SUBJECT_FILES
+
 HERE = pathlib.Path(__file__).resolve().parent
 C = HERE.parent / "frontend/public/content"
 sys.path.insert(0, str(HERE))
@@ -41,7 +43,7 @@ def core_qa():
 def core_notes():
     """The chapters the plan schedules, as "subjectId:noteId"."""
     from core_order import CORE_ORDER
-    subjects = {s["id"]: s for f in ("core-backend.json", "core-cs.json", "core-senior-1.json", "core-senior-2.json")
+    subjects = {s["id"]: s for f in SUBJECT_FILES
                 for s in json.loads((C / f).read_text())["subjects"]}
     out = []
     for sid, chapters, *_ in CORE_ORDER:

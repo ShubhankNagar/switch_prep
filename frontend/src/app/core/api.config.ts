@@ -13,3 +13,6 @@ export const API_BASE = (config.SWITCHPREP_API ?? '').replace(/\/+$/, '');
 
 /** OAuth client ID for Sign in with Google. Empty where it is not set up; the Account page then offers the password form. */
 export const GOOGLE_CLIENT_ID = config.SWITCHPREP_GOOGLE_CLIENT_ID ?? '';
+
+/** Where learners report mistakes. */
+export const ISSUES_URL = 'https://github.com/ShubhankNagar/switch_prep/issues';

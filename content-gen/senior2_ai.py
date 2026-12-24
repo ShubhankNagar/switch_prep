@@ -546,7 +546,7 @@ QUERY
 |---|---|
 | Retrieval misses the right doc | Hybrid search, better chunking, query rewriting, reranking, eval retrieval separately |
 | Stale or conflicting policies | Versioning, prefer latest, show dates, ownership of docs |
-| Hallucinated answer | Grounding instructions, citation checks, "not found" path, low temperature |
+| Hallucinated answer | Grounding instructions, citation checks, "not found" path |
 | Permission leak | ACL filter in retrieval, per-tenant indexes for strong isolation |
 | Cost blow-up | Budgets, smaller models, caching, input limits |
 | Latency spikes | Streaming, timeouts, async, regional endpoints |
@@ -839,9 +839,9 @@ Related knobs: **top-p** (sample only from the smallest set of tokens whose prob
 **Caveats a senior mentions:**
 - Even at temperature 0, outputs are **not guaranteed identical** across calls or model versions, so don't build logic that depends on exact strings; validate structure instead.
 - Low temperature doesn't prevent hallucination; grounding and validation do.
-- Some newer reasoning models fix or restrict sampling parameters, so check the provider's docs.
+- Many current frontier models no longer accept temperature at all (recent Claude models return a 400) and offer an effort setting instead. So check the docs before you design around it.
 
-Example: extracting invoice fields into a schema with temperature 0 plus schema validation; generating five subject-line variants for an email campaign at 0.9.
+Example: extracting invoice fields into a schema with temperature 0 (where the model accepts it) plus schema validation; generating five subject-line variants for an email campaign at 0.9.
 """, B, ["llm-basics", "sampling"], False))
 
 QA.append(("You're adding an LLM-generated summary to a Spring Boot endpoint whose p99 SLO is 800 ms. How do you design it?", r"""

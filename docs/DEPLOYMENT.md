@@ -7,8 +7,23 @@ This page is the reference: the hosting options, every setting, and what changes
 Progress stays in the browser (use Export/Import to move between devices).
 1. Push the repo to GitHub.
 2. Repo **Settings → Pages → Source: GitHub Actions**.
-3. The workflow `.github/workflows/pages.yml` builds `frontend/` and publishes it on every push to `main`.
-   The app uses relative paths and hash routing, so it works under `https://<user>.github.io/<repo>/`.
+3. The workflow `.github/workflows/pages.yml` runs all tests, builds `frontend/`, publishes it on every push to `main` and then
+   checks the live site. It asks GitHub for the site's address, so `https://<user>.github.io/<repo>/` and a custom domain both
+   work without changes. To build by hand for another address:
+   `SITE_URL=https://example.com/prep/ npm run build -- --base-href /prep/`.
+
+### Being found by search engines
+The build writes `sitemap.xml` and gives each page its own title, description and share card. Google still has to be told once:
+1. In [Search Console](https://search.google.com/search-console) add a **URL prefix** property with the site's address and pick
+   the **HTML tag** check. Put the code from its `content="..."` into the repository variable `GOOGLE_SITE_VERIFICATION`, run the
+   deploy workflow, then press **Verify**.
+2. Under **Sitemaps** submit `sitemap.xml`. On `github.io/<repo>` this step is needed, because crawlers only read `robots.txt`
+   at the top of a domain, where this site has no file.
+
+### Custom domain
+Set it in **Settings → Pages**, then add the new origin to `APP_CORS_ORIGINS` (API) and to the Google OAuth client's
+**Authorised JavaScript origins**, and run the deploy workflow. Progress of people who are not signed in stays with the old
+address, since browsers keep it per domain; they can move it with Export and Import.
 
 ## 2. Split hosting: static site + API (the free public setup)
 The site stays on a static host and talks to the API on another origin. This is what the runbook sets up:
@@ -53,6 +68,8 @@ sleeps, prefer option 2, where only sync waits for the wake-up and not the whole
 | `APP_MAX_NOTE_CHARS_TOTAL` | 2000000 | Total size of one account's notes |
 | `APP_MAX_QUIZ_ATTEMPTS` | 2000 | Saved quiz attempts per account |
 | `APP_MAX_REQUEST_BYTES` | 2097152 | Largest request body accepted |
+| `APP_REQUESTS_PER_MINUTE` | 600 | Requests per account (per address when signed out) |
+| `APP_SIGN_INS_PER_MINUTE` | 30 | Sign-in attempts per address; all addresses together get 20 times this |
 
 ## Upgrading a database created before Google sign-in
 Google accounts have no password, so `app_user.password_hash` became optional. Hibernate adds the new columns by

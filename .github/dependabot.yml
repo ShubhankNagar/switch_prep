@@ -1,0 +1,19 @@
+# Monthly update pull requests, grouped so there are only a few to review.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: monthly }
+    groups:
+      angular: { patterns: ["@angular/*", "typescript", "zone.js"] }
+      other: { patterns: ["*"], exclude-patterns: ["@angular/*", "typescript", "zone.js"] }
+  - package-ecosystem: maven
+    directory: /backend
+    schedule: { interval: monthly }
+    groups:
+      all: { patterns: ["*"] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      all: { patterns: ["*"] }
