@@ -1,73 +1,95 @@
-import { Component, computed, inject, resource } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { CatalogService, keys } from '../core/catalog.service';
+import { Component, computed, inject, linkedSignal, signal } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
+import { isAiTrackItem, keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
-import { PlanDay, Section } from '../core/models';
+import { Section } from '../core/models';
 import { HabitService } from '../core/habit.service';
 import { ProgressService, toIso, todayIso } from '../core/progress.service';
 import { RecentService } from '../core/recent.service';
 import { GOOGLE_CLIENT_ID } from '../core/api.config';
 import { isDue } from '../core/review';
+import { SPRINT_DAYS, TrackService, requiredTasks } from '../core/track.service';
 import { trapOfTheDay } from '../shared/trap-card';
-import { DoneToggle, LinkPipe, ProgressBar } from '../shared/ui';
+import { TaskList, TaskRow } from '../shared/task-list';
+import { LinkPipe, ProgressBar, SegmentRing } from '../shared/ui';
+import { SectionArt } from '../shared/page-head';
+import { Tower } from '../shared/tower';
+import { javaDays, sprintDays } from '../shared/tower-days';
 import { Icon, habitIcon, habitTone } from '../shared/icon';
 
-interface SectionCard { section: Section; title: string; icon: string; link: string; unit: string; }
-interface JourneyCell { day: number; link: string; state: 'full' | 'part' | 'none'; past: boolean; today: boolean; title: string; }
+interface SectionCard { section: Section | 'sprint'; title: string; icon: string; link: string; unit: string; }
 
 @Component({
   selector: 'app-dashboard',
-  imports: [RouterLink, ProgressBar, DoneToggle, LinkPipe, Icon],
+  imports: [RouterLink, Tower, ProgressBar, SegmentRing, SectionArt, TaskList, LinkPipe, Icon],
   template: `
-    <section class="today-panel" aria-labelledby="today-title">
-      <div class="panel-top">
-        <div>
-          <p class="eyebrow">{{ phase() }}</p>
-          <h1 id="today-title">{{ headline() }}</h1>
-          <p>Started {{ startLabel() }} · <a routerLink="/account">change</a></p>
-        </div>
-        <div class="panel-stats">
-          <div class="panel-stat" style="--glyph: #ffb38a"><span class="tile"><app-icon name="flame" /></span>
-            <span><b>{{ progress.streak() }}</b><span>day streak</span></span></div>
-          <div class="panel-stat" style="--glyph: #7dd3a8"><span class="tile"><app-icon name="check" /></span>
-            <span><b>{{ totalDone() }}</b><span>items done</span></span></div>
-          <div class="panel-stat" style="--glyph: #a9c4ff"><span class="tile"><app-icon name="target" /></span>
-            <span><b>{{ overallPct() }}%</b><span>of everything</span></span></div>
-        </div>
-      </div>
-      <div class="journey">
-        <div class="journey-head">
-          <b>Your 74 days</b>
-          <span><span class="num">{{ daysComplete() }}</span> of 60 study days complete</span>
-        </div>
-        <div class="journey-track">
-          @for (w of journeyWeeks(); track w.label) {
-            <div class="jweek" [class.final]="w.final" [class.current]="w.current" [style.flex-grow]="w.cells.length">
-              <div class="jcells">
-                @for (c of w.cells; track c.day) {
-                  <a class="jcell" [routerLink]="c.link" [class.full]="c.state === 'full'" [class.part]="c.state === 'part'"
-                     [class.past]="c.past" [class.today]="c.today" [title]="c.title" [attr.aria-label]="c.title"></a>
-                }
-              </div>
-              <span class="jlabel">@if (w.final) { Final<span class="hide-sm"> round</span> } @else { <span class="hide-sm">Week </span>{{ w.num }} }</span>
-            </div>
+    <section class="skyline" aria-labelledby="today-title">
+      <app-tower [days]="days()" [now]="now()" [sign]="track.isAi() ? 'AI ENGINEER' : 'PRODUCT COMPANY'" [(pointed)]="pointed" (pick)="open($event)" />
+      <div class="skyline-copy">
+        <p class="skyline-where">{{ phase() }}</p>
+        <h1 id="today-title">{{ headline() }}</h1>
+        <p class="skyline-line">{{ invitation() }}</p>
+        <div class="skyline-go">
+          @if (nextTask(); as t) {
+            @if (t.link) { <a class="btn glow" [routerLink]="t.link | link">{{ todayDone() ? 'Continue' : 'Start today' }}</a> }
+            @else if (t.url) { <a class="btn glow" [href]="t.url" target="_blank" rel="noopener">{{ todayDone() ? 'Continue' : 'Start today' }} <app-icon name="external" /></a> }
+            @else { <a class="btn glow" [routerLink]="todayLink()">{{ todayDone() ? 'Continue' : 'Start today' }}</a> }
+            <span class="next-task"><span>{{ t.title }}</span><span class="num">{{ t.minutes }} min</span></span>
+          } @else {
+            <a class="btn glow" [routerLink]="todayLink()">Open {{ todayLabel() }}</a>
+            @if (todayTasks()?.length) { <span class="next-task">Every task for today is done</span> }
           }
         </div>
-        <p class="journey-legend">
-          <span><i class="jcell full"></i>Complete</span><span><i class="jcell part"></i>Started</span>
-          <span><i class="jcell past"></i>Missed</span><span><i class="jcell today"></i>Today</span>
-        </p>
+      </div>
+      <div class="floor-strip">
+        <div class="floor-pick">
+          <button class="icon-btn" (click)="floor.set(shownFloor() - 1)" [disabled]="shownFloor() <= 1" aria-label="One floor down"><app-icon name="chevron" class="turn-down" /></button>
+          <p aria-live="polite"><b>{{ floorName() }}</b><span>{{ floorLit() }} of {{ floorDays().length }} lit</span></p>
+          <button class="icon-btn" (click)="floor.set(shownFloor() + 1)" [disabled]="shownFloor() >= floorCount()" aria-label="One floor up"><app-icon name="chevron" class="turn-up" /></button>
+        </div>
+        <ul>
+          @for (d of floorDays(); track d.day) {
+            <li><a class="pane" [routerLink]="d.link" [class.lit]="d.done >= 1" [class.part]="d.done > 0 && d.done < 1" [class.now]="d.day === now()"
+                   [class.mock]="d.mock" [class.pointed]="d.day === pointed()" [attr.aria-current]="d.day === now() ? 'date' : null"
+                   (mouseenter)="pointed.set(d.day)" (mouseleave)="pointed.set(null)" (focus)="pointed.set(d.day)" (blur)="pointed.set(null)">
+              <i aria-hidden="true"></i><span><b>Day {{ d.day }}</b><span>{{ d.title }}</span>
+              <span class="sr-only">{{ d.done >= 1 ? ', done' : d.done > 0 ? ', started' : '' }}{{ d.mock ? ', mock interview' : '' }}</span></span></a></li>
+          }
+        </ul>
       </div>
     </section>
+
+    <dl class="tally live">
+      <div><dt>windows lit</dt><dd>{{ daysComplete() }}<small> of {{ days().length }}</small></dd></div>
+      <div><dt>day streak</dt><dd>{{ progress.streak() }}</dd></div>
+      <div><dt>items done</dt><dd>{{ totalDone() }}</dd></div>
+      <div><dt>{{ track.isAi() ? 'of the sprint' : 'of everything' }}</dt><dd>{{ overallPct() }}<small>%</small></dd></div>
+      <p>{{ startsLater() ? 'Starts' : 'Started' }} {{ startLabel() }} <a [routerLink]="track.isAi() ? '/ai-sprint' : '/account'">Change</a></p>
+    </dl>
+
+    @if (!track.chosen()) {
+      <section class="card chooser" aria-labelledby="choose-title">
+        <h2 id="choose-title">Which job are you preparing for?</h2>
+        <p class="muted small">This sets your plan, menu and mock interviews. You can switch any time and keep your progress.</p>
+        <div class="grid two">
+          <button class="choice tone-ai" (click)="track.choose('ai')">
+            <span class="tile"><app-icon name="rocket" /></span>
+            <span><b>AI engineer</b><span class="muted small">8 weeks, or 4 at full pace. LLM apps, RAG, agents, evals, Python labs, AI interview rounds.</span></span></button>
+          <button class="choice tone-plan" (click)="track.choose('java')">
+            <span class="tile"><app-icon name="calendar" /></span>
+            <span><b>Java backend</b><span class="muted small">60 days plus a 14-day final round. DSA, system design, Spring Boot, core subjects.</span></span></button>
+        </div>
+      </section>
+    }
 
     @if (isNew()) {
       <section class="card start-here">
         <h2>Start here</h2>
-        <p class="muted small">The goal: a product-company offer (~15 LPA) after 60 days of study and 14 days of
-          final-round practice.</p>
+        <p class="muted small">{{ track.isAi() ? 'The goal: ready to interview as an AI engineer, with three projects you can defend. Applications start in week 5.'
+          : 'The goal: a product-company offer (~15 LPA) after 60 days of study and 14 days of final-round practice.' }}</p>
         <ol>
-          <li><b>Set your day 1</b>It is today, {{ startLabel() }}. Started earlier or starting later?
-            <a routerLink="/account">Change the start date</a></li>
+          <li><b>Set your day 1</b>It is {{ startLabel() }}. Started earlier or starting later?
+            <a [routerLink]="track.isAi() ? '/ai-sprint' : '/account'">Change the start date</a></li>
           <li><b>Work through today's plan</b>Tick each task as you finish it. Every item on the site has a done box
             and a star for revising later</li>
           <li><b>Find weak spots fast</b>Press <kbd>/</kbd> to search everything, or try the
@@ -88,35 +110,29 @@ interface JourneyCell { day: number; link: string; state: 'full' | 'part' | 'non
 
     @if (behind() > 0) {
       <div class="banner warn">{{ behind() }} plan {{ behind() === 1 ? 'task' : 'tasks' }} from earlier days still open.
-        <a routerLink="/plan">Catch up in the plan</a></div>
+        <a [routerLink]="track.isAi() ? '/ai-sprint' : '/plan'">Catch up in the plan</a></div>
     }
 
     <div class="dash-main">
       <div class="dash-side">
-        <section class="card tone-plan">
+        <section class="card" [class.tone-ai]="track.isAi()" [class.tone-plan]="!track.isAi()">
           <div class="card-head">
-            <h2 class="with-tile"><span class="tile"><app-icon name="calendar" /></span>Today's plan</h2>
+            <h2>Today's plan</h2>
             <a [routerLink]="todayLink()" class="card-link">Open {{ todayLabel() }} <app-icon name="chevron" /></a>
           </div>
-          @if (today(); as d) {
-            <p class="muted small">{{ d.focus }}</p>
+          @if (todayTasks(); as tasks) {
+            <p class="muted small">{{ todayFocus() }}</p>
             <div class="today-meta">
-              <span><span class="num">{{ todayDone() }}/{{ d.tasks.length }}</span> done</span>
-              <app-progress-bar [done]="todayDone()" [total]="d.tasks.length" [showLabel]="false" />
+              <span><span class="num">{{ todayDone() }}/{{ tasks.length }}</span> done</span>
+              <app-progress-bar [done]="todayDone()" [total]="tasks.length" [showLabel]="false" />
               <span><span class="num">{{ todayMinutes() }}</span> min</span>
             </div>
-            <ul class="tasks">
-              @for (t of d.tasks; track t.id) {
-                <li [class.done]="progress.isDone(planKey(d.day, t.id))">
-                  <app-done-toggle [key]="planKey(d.day, t.id)" section="plan" />
-                  <div class="task-body">
-                    <span class="task-type" [class]="'task-type tone-' + t.type"><span class="dot"></span><span class="tlabel">{{ typeLabel(t.type) }}</span></span>
-                    <span class="task-title">@if (t.link) { <a [routerLink]="t.link | link">{{ t.title }}</a> } @else { <strong>{{ t.title }}</strong> }</span>
-                    <span class="task-min">{{ t.minutes }} min</span>
-                  </div>
-                </li>
-              }
-            </ul>
+            <app-task-list [tasks]="tasks" />
+          } @else if (track.isAi() && track.finished()) {
+            <p>The eight weeks are behind you. Keep going with 15 applications and a <a routerLink="/mock">mock interview</a> a week, and finish what is
+              still open in <a routerLink="/ai-sprint">the plan</a>.</p>
+          } @else if (track.isAi()) {
+            <p class="muted">Loading plan…</p>
           } @else if (progress.currentDay() > 60 && progress.currentDay() <= 74) {
             <p>You're in the final round. Today's set is
               <a [routerLink]="['/final-round', progress.currentDay() - 60]">day {{ progress.currentDay() - 60 }}</a>.</p>
@@ -128,22 +144,24 @@ interface JourneyCell { day: number; link: string; state: 'full' | 'part' | 'non
           }
         </section>
 
-        <a class="card side-row tone-mock" routerLink="/mock">
-          <span class="tile"><app-icon name="mic" /></span>
-          <span class="grow"><b>Mock interview</b><br />
+        <a class="card mock-card tone-mock" routerLink="/mock">
+          <span class="grow"><b>Mock interview</b>
             <span class="muted small">10 questions out loud, timed, graded against the model answer</span></span>
-          <app-icon name="chevron" class="muted" />
+          <app-section-art name="mock" />
         </a>
       </div>
 
       <div class="dash-side">
         <section class="card">
           <div class="card-head">
-            <h2 class="with-tile tone-today"><span class="tile"><app-icon name="routine" /></span>Routine</h2>
+            <h2>Routine</h2>
             <a routerLink="/habits" class="card-link">Open <app-icon name="chevron" /></a>
           </div>
-          <p class="muted small"><span class="num">{{ routineMet() }}/{{ habits.today().statuses.length }}</span> habits today
-            · <span class="num">{{ habits.streak() }}</span>-day streak</p>
+          <div class="routine-now">
+            <app-segment-ring [segments]="routineShares()"><b>{{ routineMet() }}</b></app-segment-ring>
+            <p><b>{{ routineMet() }} of {{ habits.today().statuses.length }} habits today</b><br />
+              <span class="muted small"><span class="num">{{ habits.streak() }}</span>-day routine streak</span></p>
+          </div>
           <ul class="habit-list compact">
             @for (st of habits.today().statuses; track st.habit.id) {
               <li [class.met]="st.met">
@@ -161,7 +179,7 @@ interface JourneyCell { day: number; link: string; state: 'full' | 'part' | 'non
         @if (trap(); as t) {
           <section class="card trap-teaser tone-traps">
             <div class="card-head">
-              <h2 class="with-tile"><span class="tile"><app-icon name="alert" /></span>Trap of the day</h2>
+              <h2>Trap of the day</h2>
               <a [routerLink]="['/traps', t.id]" class="btn small">Try it</a>
             </div>
             <p><b>{{ t.title }}</b></p>
@@ -175,8 +193,8 @@ interface JourneyCell { day: number; link: string; state: 'full' | 'part' | 'non
       <section class="card">
         <h2>Progress by section</h2>
         <ul class="section-list">
-          @for (c of cards; track c.section) {
-            <li [attr.data-tone]="c.section"><a [routerLink]="c.link">
+          @for (c of cards(); track c.section) {
+            <li [attr.data-tone]="tone(c.section)"><a [routerLink]="c.link">
               <span class="tile sm"><app-icon [name]="c.icon" /></span>
               <span>{{ c.title }}</span>
               <app-progress-bar [done]="doneFor(c.section)" [total]="totalFor(c.section)" [showLabel]="false" />
@@ -192,13 +210,13 @@ interface JourneyCell { day: number; link: string; state: 'full' | 'part' | 'non
         </ul>
       </section>
       <section class="card">
-        <h2>Activity · last 12 weeks</h2>
+        <h2>Activity, last 12 weeks</h2>
         <div class="heatmap" role="img" aria-label="Items completed per day over the last 12 weeks">
           @for (cell of heatmap(); track cell.date) {
             <span class="cell" [attr.data-l]="cell.level" [title]="cell.date + ': ' + cell.count"></span>
           }
         </div>
-        <p class="muted small">One square per day. Darker means more items completed</p>
+        <p class="muted small">One square per day. A stronger colour means more items completed</p>
         <a routerLink="/revision" class="revise-link tone-review"><span class="tile sm"><app-icon name="star" /></span>
           <span><span class="num">{{ reviseCount() }}</span> in your revision list</span>
           @if (dueCount() > 0) { <span class="due">{{ dueCount() }} due</span> }</a>
@@ -209,19 +227,19 @@ interface JourneyCell { day: number; link: string; state: 'full' | 'part' | 'non
 export class Dashboard {
   protected progress = inject(ProgressService);
   private content = inject(ContentService);
-  private catalog = inject(CatalogService);
   protected habits = inject(HabitService);
-  protected planKey = keys.plan;
+  protected track = inject(TrackService);
+  private router = inject(Router);
   private recent = inject(RecentService);
   protected trap = computed(() => {
     const traps = (this.catalogRes.value() ?? [])
       .filter(e => e.section === 'traps')
       .map(e => ({ id: e.key.slice('trap:'.length), title: e.title }));
-    return trapOfTheDay(traps, k => this.progress.isDone(k), todayIso());
+    return trapOfTheDay(traps, k => this.progress.isDone(k), todayIso(), this.track.isAi());
   });
   /** Nothing tracked yet on this device: show the getting-started steps. */
   protected isNew = computed(() =>
-    Object.keys(this.progress.items()).length === 0 && this.progress.attempts().length === 0 && !this.recent.pages().length);
+    !Object.keys(this.progress.items()).some(k => !k.startsWith('pref:')) && this.progress.attempts().length === 0 && !this.recent.pages().length);
   protected canSync = computed(() => !!GOOGLE_CLIENT_ID || this.progress.backendAvailable());
   protected resume = computed(() => {
     const r = this.recent.pages()[0];
@@ -233,31 +251,36 @@ export class Dashboard {
   });
   protected habitIcon = habitIcon;
   protected habitTone = habitTone;
-  private static TYPE_LABELS: Record<string, string> = {
-    dsa: 'DSA', core: 'Core', sd: 'Design', ai: 'AI', mock: 'Mock', revise: 'Revise', career: 'Career', trap: 'Trap', round: 'Round',
-  };
-  protected typeLabel(t: string) { return Dashboard.TYPE_LABELS[t] ?? t; }
   /** Colour of the area a link points into, e.g. "/dsa/..." is DSA. */
   protected sectionOf(link: string) {
     const first = link.split(/[?#]/)[0].split('/')[1] ?? '';
     return ({ dsa: 'dsa', 'system-design': 'sd', core: 'core', ai: 'ai', traps: 'traps', rounds: 'rounds', 'final-round': 'final',
-      plan: 'plan', mock: 'mock' } as Record<string, string>)[first] ?? 'today';
+      plan: 'plan', mock: 'mock', labs: 'dsa', 'ai-sprint': 'ai' } as Record<string, string>)[first] ?? 'today';
   }
+  protected routineShares = computed(() => this.habits.today().statuses.map(x => x.met ? 1 : x.pct / 100));
   protected routineMet = computed(() => this.habits.today().statuses.filter(x => x.met).length);
 
-  private planRes = resource({ loader: () => this.content.plan() });
-  private catalogRes = resource({ loader: () => this.catalog.all() });
+  private planRes = this.content.use(this.content.plan);
+  private catalogRes = this.content.use(this.content.catalog);
 
-  protected cards: SectionCard[] = [
-    { section: 'plan', title: '60-day plan', icon: 'calendar', link: '/plan', unit: 'tasks' },
-    { section: 'dsa', title: 'DSA problems', icon: 'code', link: '/dsa', unit: 'problems' },
-    { section: 'sd', title: 'System design', icon: 'network', link: '/system-design', unit: 'topics' },
-    { section: 'core', title: 'Core subjects', icon: 'book', link: '/core', unit: 'items' },
-    { section: 'traps', title: 'Common traps', icon: 'alert', link: '/traps', unit: 'beaten' },
-    { section: 'rounds', title: 'Interview rounds', icon: 'compass', link: '/rounds', unit: 'ready' },
-    { section: 'final', title: 'Final round', icon: 'flag', link: '/final-round', unit: 'items' },
-    { section: 'ai', title: 'AI engineer course', icon: 'cpu', link: '/ai', unit: 'items' },
-  ];
+  protected cards = computed<SectionCard[]>(() => {
+    const c = Dashboard.CARDS;
+    return this.track.isAi() ? [c.sprint, c.ai, c.labs, c.dsa, c.sd, c.core, c.traps, c.rounds]
+      : [c.plan, c.dsa, c.sd, c.core, c.traps, c.rounds, c.final, c.ai];
+  });
+  private static CARDS = {
+    plan: { section: 'plan', title: '60-day plan', icon: 'calendar', link: '/plan', unit: 'tasks' },
+    sprint: { section: 'sprint', title: '8-week sprint', icon: 'rocket', link: '/ai-sprint', unit: 'tasks' },
+    dsa: { section: 'dsa', title: 'DSA problems', icon: 'code', link: '/dsa', unit: 'problems' },
+    sd: { section: 'sd', title: 'System design', icon: 'network', link: '/system-design', unit: 'topics' },
+    core: { section: 'core', title: 'Core subjects', icon: 'book', link: '/core', unit: 'items' },
+    traps: { section: 'traps', title: 'Common traps', icon: 'alert', link: '/traps', unit: 'beaten' },
+    rounds: { section: 'rounds', title: 'Interview rounds', icon: 'compass', link: '/rounds', unit: 'ready' },
+    final: { section: 'final', title: 'Final round', icon: 'flag', link: '/final-round', unit: 'items' },
+    ai: { section: 'ai', title: 'AI engineer course', icon: 'cpu', link: '/ai', unit: 'items' },
+    labs: { section: 'labs', title: 'Python labs', icon: 'terminal', link: '/labs', unit: 'labs' },
+  } satisfies Record<string, SectionCard>;
+  protected tone(s: string) { return s === 'sprint' ? 'ai' : s === 'labs' ? 'dsa' : s; }
 
   private totals = computed(() => {
     const map = new Map<Section, string[]>();
@@ -267,76 +290,112 @@ export class Dashboard {
     return map;
   });
 
-  totalFor(s: Section) { return this.totals().get(s)?.length ?? 0; }
-  doneFor(s: Section) { return this.progress.countDone(this.totals().get(s) ?? []); }
+  private sprintKeys = computed(() => this.track.days().flatMap(d => d.tasks.map(t => t.key)));
+  private keysFor(s: Section | 'sprint') { return s === 'sprint' ? this.sprintKeys() : this.totals().get(s) ?? []; }
+  totalFor(s: Section | 'sprint') { return this.keysFor(s).length; }
+  doneFor(s: Section | 'sprint') { return this.progress.countDone(this.keysFor(s)); }
 
   protected totalDone = computed(() => Object.values(this.progress.items()).filter(i => i.done).length);
+  /** Share of the sprint on the AI track; on the Java track, of everything except the items made for the AI track. */
   protected overallPct = computed(() => {
-    const all = this.catalogRes.value()?.length ?? 0;
-    return all ? Math.round((this.progress.countDone((this.catalogRes.value() ?? []).map(e => e.key)) / all) * 100) : 0;
+    const all = this.track.isAi() ? this.sprintKeys()
+      : (this.catalogRes.value() ?? []).map(e => e.key).filter(k => !isAiTrackItem(k));
+    return all.length ? Math.round((this.progress.countDone(all) / all.length) * 100) : 0;
   });
   protected reviseCount = computed(() => Object.values(this.progress.items()).filter(i => i.revise).length);
 
-  protected today = computed(() => this.planRes.value()?.days.find(d => d.day === this.progress.currentDay()));
+  private today = computed(() => this.planRes.value()?.days.find(d => d.day === this.progress.currentDay()));
+  /** Today's tasks from the plan of the chosen track. */
+  protected todayTasks = computed<TaskRow[] | undefined>(() => {
+    if (this.track.isAi()) {
+      const days = this.track.todayDays();
+      return days.length ? days.flatMap(d => d.tasks) : undefined;
+    }
+    const d = this.today();
+    return d?.tasks.map(t => ({ ...t, key: keys.plan(d.day, t.id), section: 'plan' }));
+  });
+  protected todayFocus = computed(() => {
+    if (!this.track.isAi()) return this.today()?.focus;
+    const kinds = this.track.todayDays().map(d => d.kind);
+    return kinds.includes('build') ? 'Build day. One long, focused block beats four short ones.'
+      : kinds.includes('gate') ? 'Gate day. Test yourself honestly, then catch up or rest.'
+      : 'Study day. Learn it, write it, say it aloud. A tick here also ticks the item itself.';
+  });
   protected todayLabel = computed(() => {
+    if (this.track.isAi()) return this.track.finished() ? 'the plan' : `day ${this.track.sprintDay()}`;
     const d = this.progress.currentDay();
     return d <= 60 ? `day ${d}` : d <= 74 ? `final day ${d - 60}` : 'revision list';
   });
   protected todayLink = computed(() => {
+    if (this.track.isAi()) return this.track.finished() ? '/ai-sprint' : `/ai-sprint/${this.track.sprintDay()}`;
     const d = this.progress.currentDay();
     return d <= 60 ? `/plan/${d}` : d <= 74 ? `/final-round/${d - 60}` : '/revision';
   });
   protected phase = computed(() => {
+    if (this.track.isAi()) {
+      if (this.track.finished()) return 'Interview mode';
+      const days = this.track.todayDays();
+      const day = days.length === 2 ? `Days ${days[0].day} and ${days[1].day}` : `Day ${this.track.sprintDay()}`;
+      return `${day} of ${SPRINT_DAYS}, floor ${Math.ceil(this.track.sprintDay() / 7)} of 8`;
+    }
     const d = this.progress.currentDay();
-    if (d <= 60) return `Study phase · week ${Math.ceil(d / 7)} of 9`;
-    if (d <= 74) return 'Final round';
+    if (d <= 60) return `Day ${d} of 60, floor ${Math.ceil(d / 7)} of 11`;
+    if (d <= 74) return `Final round, day ${d - 60} of 14`;
     return 'Interview mode';
   });
   protected headline = computed(() => {
+    if (this.track.isAi()) {
+      if (this.track.finished()) return 'Sprint complete';
+      return this.track.todayDays()[0]?.title ?? `Day ${this.track.sprintDay()}`;
+    }
     const d = this.progress.currentDay();
     const t = this.today();
-    if (d <= 60) return t ? `Day ${d} · ${t.title}` : `Day ${d}`;
-    if (d <= 74) return `Final round · day ${d - 60}`;
+    if (d <= 60) return t?.title ?? `Day ${d}`;
+    if (d <= 74) return this.days().find(x => x.day === d)?.title ?? 'Final round';
     return 'Plan complete';
   });
+  private startIso = computed(() => (this.track.isAi() ? this.track.startDate() : null) ?? this.progress.startDate());
+  protected startsLater = computed(() => this.startIso() > todayIso());
   protected startLabel = computed(() =>
-    new Date(this.progress.startDate() + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }));
-  protected todayDone = computed(() => {
-    const d = this.today();
-    return d ? this.progress.countDone(d.tasks.map(t => keys.plan(d.day, t.id))) : 0;
-  });
-  protected todayMinutes = computed(() => (this.today()?.tasks ?? []).reduce((m, t) => m + t.minutes, 0));
+    new Date(this.startIso() + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }));
+  protected todayDone = computed(() => this.progress.countDone((this.todayTasks() ?? []).map(t => t.key)));
+  /** The first open task of the day: what the main button on the dashboard opens. */
+  protected nextTask = computed(() => this.todayTasks()?.find(t => !this.progress.isDone(t.key)));
+  protected todayMinutes = computed(() => (this.todayTasks() ?? []).reduce((m, t) => m + t.minutes, 0));
 
-  /** Plan days count as complete when every non-AI task is done, the same rule the plan page uses. */
-  private dayState(d: PlanDay): 'full' | 'part' | 'none' {
-    const req = d.tasks.filter(t => t.type !== 'ai');
-    const n = this.progress.countDone(req.map(t => keys.plan(d.day, t.id)));
-    return n && n === req.length ? 'full' : n ? 'part' : 'none';
+  /** The day under the pointer or the keyboard focus, in the tower or in the row of windows below it. */
+  protected pointed = signal<number | null>(null);
+  protected days = computed(() => {
+    const count = (list: string[]) => this.progress.countDone(list);
+    return this.track.isAi() ? sprintDays(this.track.days(), count) : javaDays(this.planRes.value(), this.catalogRes.value(), count);
+  });
+  protected now = computed(() => this.track.isAi() ? this.track.sprintDay() : this.progress.currentDay());
+  protected floorCount = computed(() => this.days().at(-1)?.floor ?? 1);
+  /** The floor the row of windows shows: today's, until the learner looks at another one. */
+  protected floor = linkedSignal(() => this.days().find(d => d.day === this.now())?.floor ?? 1);
+  protected shownFloor = computed(() => Math.min(this.floor(), this.floorCount()));
+  protected floorDays = computed(() => this.days().filter(d => d.floor === this.shownFloor()));
+  protected floorLit = computed(() => this.floorDays().filter(d => d.done >= 1).length);
+  protected floorName = computed(() => this.track.isAi() || this.shownFloor() < 10 ? `Floor ${this.shownFloor()}` : `Final round ${this.shownFloor() - 9}`);
+  protected invitation = computed(() => {
+    const left = this.days().filter(d => d.done < 1).length;
+    if (!this.days().length) return '';
+    if (!left) return 'Every window is lit. The sign on the roof is yours.';
+    return this.todayTasks()?.length && !this.nextTask() ? `Today's window is lit. ${left} to go.`
+      : `Finish today and its window lights up. ${left} to go until the sign on the roof turns on.`;
+  });
+  protected open(day: number) {
+    const d = this.days().find(x => x.day === day);
+    if (d) void this.router.navigateByUrl(d.link);
   }
-  protected daysComplete = computed(() => (this.planRes.value()?.days ?? []).filter(d => this.dayState(d) === 'full').length);
-  /** The 60 study days by week, then the 14 final-round days, for the journey strip. */
-  protected journeyWeeks = computed(() => {
-    const cur = this.progress.currentDay();
-    const days = this.planRes.value()?.days ?? [];
-    const weeks: { label: string; num: number; final: boolean; current: boolean; cells: JourneyCell[] }[] = [];
-    for (const d of days) {
-      let w = weeks[d.week - 1];
-      if (!w) w = weeks[d.week - 1] = { label: `Week ${d.week}`, num: d.week, final: false, current: false, cells: [] };
-      if (d.day === cur) w.current = true;
-      w.cells.push({ day: d.day, link: `/plan/${d.day}`, state: this.dayState(d), past: d.day < cur, today: d.day === cur,
-        title: `Day ${d.day}: ${d.title}` });
-    }
-    const final: JourneyCell[] = [];
-    for (let i = 1; i <= 14; i++) {
-      const day = 60 + i;
-      final.push({ day, link: `/final-round/${i}`, state: 'none', past: false, today: day === cur, title: `Final round day ${i}` });
-    }
-    weeks.push({ label: 'Final round', num: 0, final: true, current: cur > 60 && cur <= 74, cells: final });
-    return weeks.filter(Boolean);
-  });
 
-
+  protected daysComplete = computed(() => this.days().filter(d => d.done >= 1).length);
   protected behind = computed(() => {
+    if (this.track.isAi()) {
+      const first = this.track.finished() ? SPRINT_DAYS + 1 : this.track.sprintDay();
+      const open = this.track.days().filter(d => d.day < first).flatMap(d => requiredTasks(d).map(t => t.key));
+      return open.length - this.progress.countDone(open);
+    }
     const days = this.planRes.value()?.days ?? [];
     const cur = Math.min(this.progress.currentDay(), 61);
     let n = 0;

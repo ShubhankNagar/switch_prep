@@ -1,6 +1,8 @@
-import { Component, ElementRef, Injectable, computed, effect, inject, resource, signal, viewChild } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { Component, ElementRef, Injectable, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { Router } from '@angular/router';
-import { CatalogService } from '../core/catalog.service';
+import { ContentService } from '../core/content.service';
+import { modernLink } from '../core/links';
 import { CatalogEntry } from '../core/models';
 import { ProgressService } from '../core/progress.service';
 import { Icon } from './icon';
@@ -13,13 +15,14 @@ export class SearchService {
 interface Hit { title: string; link: string; group: string; label: string; key?: string; }
 
 const SECTION_LABEL: Record<string, string> = {
-  dsa: 'DSA', sd: 'System design', core: 'Core', final: 'Final round', ai: 'AI course', traps: 'Trap', rounds: 'Round',
+  dsa: 'DSA', sd: 'System design', core: 'Core', final: 'Final round', ai: 'AI course', traps: 'Trap', rounds: 'Round', labs: 'Lab',
 };
 /** Pages that are not items but people look for by name. */
 const PAGES: Hit[] = [
-  ['Dashboard', '/'], ['Daily Routine', '/habits'], ['High-Yield Focus', '/focus'], ['60-Day Plan', '/plan'],
+  ['Dashboard', '/dashboard'], ['Daily Routine', '/habits'], ['High-Yield Focus', '/focus'], ['60-Day Plan', '/plan'],
   ['Common Traps', '/traps'], ['Interview Rounds', '/rounds'], ['Mock Interview', '/mock'], ['DSA Problems', '/dsa'], ['System Design', '/system-design'],
-  ['Core Subjects', '/core'], ['Final Round', '/final-round'], ['AI Engineer Course', '/ai'], ['Revision List', '/revision'],
+  ['Core Subjects', '/core'], ['Final Round', '/final-round'], ['AI Engineer Course', '/ai'], ['8-Week AI Sprint', '/ai-sprint'], ['Python Labs', '/labs'],
+  ['AI Jobs in 2027: Salary, Skills and Projects', '/ai-career'], ['Revision List', '/revision'],
   ['Job Switch Guide', '/guide'], ['Account & Data', '/account'],
 ].map(([title, link]) => ({ title, link, group: 'Go to page', label: 'Page' }));
 const MAX_HITS = 30;
@@ -50,7 +53,7 @@ export function score(title: string, group: string, words: string[]): number {
     @if (search.open()) {
       <div class="search-scrim" (click)="close()"></div>
       <div class="search-dialog" role="dialog" aria-modal="true" aria-label="Search SwitchPrep">
-        <input #box type="search" class="search-input" placeholder="Search"
+        <input #box type="search" class="search-input" placeholder="Search problems, topics and questions" aria-label="Search SwitchPrep"
                role="combobox" aria-expanded="true" aria-controls="search-results" aria-autocomplete="list"
                [attr.aria-activedescendant]="hits().length ? 'hit-' + active() : null"
                [value]="query()" (input)="setQuery($any($event.target).value)" (keydown)="onKey($event)" />
@@ -82,16 +85,14 @@ export class SearchDialog {
   protected search = inject(SearchService);
   protected progress = inject(ProgressService);
   private router = inject(Router);
-  private catalogService = inject(CatalogService);
+  private content = inject(ContentService);
+  private doc = inject(DOCUMENT);
   private box = viewChild<ElementRef<HTMLInputElement>>('box');
   private returnFocus: HTMLElement | null = null;
 
   /** Loaded the first time search opens, not on every page view. */
-  protected catalog = resource({
-    params: () => (this.search.open() ? true : undefined),
-    loader: () => this.catalogService.all(),
-  });
-  private entries = signal<CatalogEntry[]>([]);
+  protected catalog = this.content.catalog;
+  private entries = computed<CatalogEntry[]>(() => this.catalog.value() ?? []);
   protected query = signal('');
   protected active = signal(0);
   protected count = computed(() => this.entries().length);
@@ -100,7 +101,7 @@ export class SearchDialog {
     const words = this.query().toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
     const items: Hit[] = this.entries()
-      .filter(e => e.section !== 'plan') // plan tasks repeat the titles of the items they point at
+      .filter(e => e.section !== 'plan' && e.section !== 'aiplan') // plan tasks repeat the titles of the items they point at
       .map(e => ({ title: e.title, link: e.link, group: e.group, label: SECTION_LABEL[e.section] ?? e.section, key: e.key }));
     return [...PAGES, ...items]
       .map(h => ({ h, s: score(h.title, h.group, words) }))
@@ -112,16 +113,14 @@ export class SearchDialog {
 
   constructor() {
     effect(() => {
-      const v = this.catalog.value();
-      if (v) this.entries.set(v);
-    });
-    effect(() => {
       if (this.search.open()) {
-        this.returnFocus = document.activeElement as HTMLElement | null;
-        document.body.classList.add('no-scroll');
+        void this.catalog.load();
+        void this.content.outline.load();
+        this.returnFocus = this.doc.activeElement as HTMLElement | null;
+        this.doc.body.classList.add('no-scroll');
         setTimeout(() => this.box()?.nativeElement.focus());
       } else {
-        document.body.classList.remove('no-scroll');
+        this.doc.body.classList.remove('no-scroll');
       }
     });
   }
@@ -139,7 +138,7 @@ export class SearchDialog {
   go(h: Hit) {
     this.search.open.set(false);
     this.query.set('');
-    void this.router.navigateByUrl(h.link);
+    void this.router.navigateByUrl(modernLink(h.link, this.content.outline.value()));
   }
 
   onKey(e: KeyboardEvent) {
@@ -155,6 +154,8 @@ export class SearchDialog {
     } else if (e.key === 'Enter' && n) {
       e.preventDefault();
       this.go(this.hits()[this.active()]);
+    } else if (e.key === 'Tab') {
+      e.preventDefault(); // the box is the only stop in the dialog; focus must not wander behind it
     } else if (e.key === 'Escape') {
       e.preventDefault();
       this.close();
@@ -173,6 +174,6 @@ export class SearchDialog {
   }
 
   private scrollActive() {
-    setTimeout(() => document.getElementById('hit-' + this.active())?.scrollIntoView({ block: 'nearest' }));
+    setTimeout(() => this.doc.getElementById('hit-' + this.active())?.scrollIntoView({ block: 'nearest' }));
   }
 }

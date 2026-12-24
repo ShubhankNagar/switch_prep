@@ -1,21 +1,35 @@
 import { Component, ElementRef, NgZone, effect, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { GOOGLE_CLIENT_ID } from '../core/api.config';
 import { renderGoogleButton } from '../core/google-identity';
 import { HabitService } from '../core/habit.service';
 import { ExportFile, ProgressService } from '../core/progress.service';
+import { TrackService } from '../core/track.service';
+import { ConfirmService } from '../shared/confirm';
 
 @Component({
   selector: 'app-account',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   template: `
     <h1>Account and data</h1>
 
     <section class="card">
-      <h2>Journey start date</h2>
-      <p class="muted">Day 1 of the 60-day plan. The dashboard uses this to show today's tasks.</p>
+      <h2>What you're preparing for</h2>
+      <p class="muted">Your track decides what the dashboard, menu, mock interview and daily routine show first. Progress on both tracks is kept.</p>
+      <div class="area-chips">
+        <button class="chip" [class.active]="track.isAi()" [attr.aria-pressed]="track.isAi()" (click)="track.choose('ai')">AI engineer</button>
+        <button class="chip" [class.active]="track.chosen() === 'java'" [attr.aria-pressed]="track.chosen() === 'java'"
+                (click)="track.choose('java')">Java backend</button>
+      </div>
+      @if (track.isAi()) { <p class="muted small">Start date and pace are on the <a routerLink="/ai-sprint">sprint page</a>.</p> }
+    </section>
+
+    <section class="card">
+      <h2>Java backend start date</h2>
+      <p class="muted">Day 1 of the 60-day plan.</p>
       <div class="row">
-        <input type="date" [ngModel]="progress.startDate()" (ngModelChange)="progress.setStartDate($event)" />
+        <input type="date" aria-label="Day 1 of the plan" [ngModel]="progress.startDate()" (ngModelChange)="progress.setStartDate($event)" />
         <span class="muted">Today is day {{ progress.currentDay() }}.</span>
       </div>
     </section>
@@ -55,26 +69,25 @@ import { ExportFile, ProgressService } from '../core/progress.service';
         }
         <p class="muted small">Signing in stores your name, your email address and your progress, notes, quiz scores and
           routine on the sync server. Nothing else is collected, and you can delete your account and all of it below at any time.
-          <a href="privacy.html" target="_blank" rel="noopener">Privacy details</a></p>
+          <a routerLink="/privacy">Privacy details</a></p>
       } @else if (progress.backendAvailable()) {
-        <p class="muted">The SwitchPrep API is running. Log in to save progress in the database (MySQL/H2) instead of only this browser.</p>
+        <p class="muted">Log in to save your progress on the server and use it on any device.</p>
         <div class="tabs">
           <button [class.active]="authTab() === 'login'" (click)="authTab.set('login')">Log in</button>
           <button [class.active]="authTab() === 'register'" (click)="authTab.set('register')">Create account</button>
         </div>
         <form class="auth-form" (ngSubmit)="submit()">
-          <input name="username" placeholder="Username" [(ngModel)]="username" required autocomplete="username" />
+          <input name="username" placeholder="Username" aria-label="Username" [(ngModel)]="username" required autocomplete="username" />
           @if (authTab() === 'register') {
-            <input name="displayName" placeholder="Display name" [(ngModel)]="displayName" />
+            <input name="displayName" placeholder="Display name" aria-label="Display name" [(ngModel)]="displayName" />
           }
-          <input name="password" type="password" placeholder="Password (min 6 chars)" [(ngModel)]="password" required
+          <input name="password" type="password" placeholder="Password (min 6 chars)" aria-label="Password" [(ngModel)]="password" required
                  [attr.autocomplete]="authTab() === 'login' ? 'current-password' : 'new-password'" />
           <button class="btn primary" type="submit" [disabled]="busy()">{{ authTab() === 'login' ? 'Log in' : 'Create account' }}</button>
         </form>
       } @else {
-        <p class="muted">Browser-only mode: no backend is reachable, so progress is stored in this browser's local storage.
-          Run the Spring Boot API (see README) to enable accounts and database sync, or use export/import below to move
-          progress between devices.</p>
+        <p class="muted">Your progress is stored in this browser.
+          Use export and import below to move it between devices.</p>
       }
       @if (message(); as m) { <p class="banner" [class.warn]="isError()">{{ m }}</p> }
     </section>
@@ -103,8 +116,10 @@ import { ExportFile, ProgressService } from '../core/progress.service';
 })
 export class AccountPage {
   protected progress = inject(ProgressService);
+  protected track = inject(TrackService);
   private habits = inject(HabitService);
   private zone = inject(NgZone);
+  private confirm = inject(ConfirmService);
   protected googleSignIn = !!GOOGLE_CLIENT_ID;
   protected authTab = signal<'login' | 'register'>('login');
   protected busy = signal(false);
@@ -195,7 +210,8 @@ export class AccountPage {
   }
 
   async reset() {
-    if (!confirm('Delete ALL progress, notes, quiz attempts and routine logs? This cannot be undone.')) return;
+    if (!await this.confirm.ask({ title: 'Reset all progress?', action: 'Reset everything',
+      body: 'This deletes all progress, notes, quiz attempts and routine logs. It cannot be undone. Export a copy first if you may want them back.' })) return;
     try {
       await this.progress.reset();
       this.habits.reset();
@@ -208,7 +224,8 @@ export class AccountPage {
   async deleteAccount() {
     const user = this.progress.user();
     if (!user) return;
-    if (!confirm('Delete your account and everything stored for it on the server? This cannot be undone.')) return;
+    if (!await this.confirm.ask({ title: 'Delete your account?', action: 'Delete my account',
+      body: 'This deletes your account and everything stored for it on the server. It cannot be undone.' })) return;
     try {
       await this.progress.deleteAccount();
       this.habits.forgetAccount(user.id);

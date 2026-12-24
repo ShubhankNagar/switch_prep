@@ -1,18 +1,20 @@
-import { Component, OnDestroy, computed, inject, resource, signal } from '@angular/core';
+import { Component, OnDestroy, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
 import { QA } from '../core/models';
 import { ProgressService } from '../core/progress.service';
+import { Track, TrackService } from '../core/track.service';
 import { MarkdownPipe } from '../shared/markdown.pipe';
+import { PageHead } from '../shared/page-head';
 
 type Grade = 'nailed' | 'partly' | 'missed';
 type Pool = 'core' | 'unknown' | 'all';
 interface Asked { qa: QA; subjectId: string; subjectName: string; grade?: Grade; seconds?: number; }
 
-/** The stack most interviews probe first; preselected for a quick start. */
-const DEFAULT_SUBJECTS = ['java', 'spring-boot', 'sql', 'microservices'];
-const QUIZ_KEY = 'mock:core';
+/** What interviews probe first on each track; preselected for a quick start. */
+const DEFAULT_SUBJECTS: Record<Track, string[]> = { java: ['java', 'spring-boot', 'sql', 'microservices'], ai: ['ai-engineer-interview'] };
+const QUIZ_KEY: Record<Track, string> = { java: 'mock:core', ai: 'mock:ai' };
 
 /**
  * Mock technical interview: questions from the chosen subjects, one at a time, answered out loud against a timer,
@@ -20,14 +22,20 @@ const QUIZ_KEY = 'mock:core';
  */
 @Component({
   selector: 'app-mock',
-  imports: [RouterLink, MarkdownPipe],
+  imports: [RouterLink, MarkdownPipe, PageHead],
   template: `
-    <h1>Mock interview</h1>
-    @switch (phase()) {
-      @case ('setup') {
+    @if (phase() === 'setup') {
+      <app-page-head art="mock">
+        <h1>Mock interview</h1>
         <p class="muted">Practise the way the round actually works: a question, you answer out loud with a timer
           running, then compare with the model answer and grade yourself honestly. Questions you miss go to your
           <a routerLink="/revision">revision list</a>.</p>
+      </app-page-head>
+    } @else {
+      <h1>Mock interview</h1>
+    }
+    @switch (phase()) {
+      @case ('setup') {
         <section class="card">
           <h2>1. Subjects</h2>
           <div class="area-chips">
@@ -53,7 +61,7 @@ const QUIZ_KEY = 'mock:core';
           </div>
           <p class="muted small">{{ available() }} questions match. Answering format that scores well: the one-line answer
             first, then how it works, one example from your project, and the trade-off.</p>
-          <button class="btn primary" [disabled]="available() === 0" (click)="start()">Start the interview</button>
+          <button class="btn primary" [disabled]="available() === 0 || preparing()" (click)="start()">{{ preparing() ? 'Getting the questions' : 'Start the interview' }}</button>
         </section>
       }
       @case ('asking') {
@@ -104,7 +112,7 @@ const QUIZ_KEY = 'mock:core';
               <li>
                 <span class="tag" [class]="'tag grade-' + a.grade">{{ a.grade }}</span>
                 <div class="grow">
-                  <a [routerLink]="['/core', a.subjectId]" [queryParams]="{ view: 'qa', qa: a.qa.id }">{{ a.qa.q }}</a>
+                  <a [routerLink]="['/core', a.subjectId, 'questions']" [queryParams]="{ qa: a.qa.id }">{{ a.qa.q }}</a>
                   <span class="muted small"> · {{ a.subjectName }} · {{ a.seconds }} s</span>
                 </div>
               </li>
@@ -122,11 +130,16 @@ const QUIZ_KEY = 'mock:core';
 export class MockPage implements OnDestroy {
   private content = inject(ContentService);
   private progress = inject(ProgressService);
-  private res = resource({ loader: () => this.content.subjects() });
-  protected coaching = resource({ loader: () => this.content.coreCoaching() });
+  private outline = this.content.use(this.content.outline);
+  protected coaching = this.content.use(this.content.coreCoaching);
+  protected preparing = signal(false);
 
   protected phase = signal<'setup' | 'asking' | 'done'>('setup');
-  protected chosen = signal<Set<string>>(new Set(DEFAULT_SUBJECTS));
+  private trackService = inject(TrackService);
+  /** ?track=ai or java preselects that track's subjects, whatever the learner's own track is. */
+  track = input<string>();
+  protected chosen = linkedSignal<Set<string>>(() =>
+    new Set(DEFAULT_SUBJECTS[this.track() === 'ai' || (this.track() !== 'java' && this.trackService.isAi()) ? 'ai' : 'java']));
   protected pool = signal<Pool>('core');
   protected count = signal(10);
   protected seconds = signal(120);
@@ -139,18 +152,17 @@ export class MockPage implements OnDestroy {
   private startedAt = 0;
   private timer?: ReturnType<typeof setInterval>;
 
-  protected subjects = computed(() => this.res.value() ?? []);
+  protected subjects = computed(() => this.outline.value()?.core ?? []);
   private coreQa = computed(() => new Set(this.coaching.value()?.core ?? []));
   private candidates = computed(() => {
-    const out: Asked[] = [];
+    const out: { id: string; subjectId: string; subjectName: string }[] = [];
     for (const s of this.subjects()) {
       if (!this.chosen().has(s.id)) continue;
-      for (const qa of s.qa) {
-        const known = this.progress.isDone(keys.qa(qa.id ?? qa.q));
+      for (const id of s.qa) {
         const pool = this.pool();
-        if (pool === 'core' && !this.coreQa().has(qa.id ?? '')) continue;
-        if (pool === 'unknown' && known) continue;
-        out.push({ qa, subjectId: s.id, subjectName: s.name });
+        if (pool === 'core' && !this.coreQa().has(id)) continue;
+        if (pool === 'unknown' && this.progress.isDone(keys.qa(id))) continue;
+        out.push({ id, subjectId: s.id, subjectName: s.name });
       }
     }
     return out;
@@ -181,12 +193,19 @@ export class MockPage implements OnDestroy {
     });
   }
 
-  start() {
+  async start() {
     // questions you do not know yet come first, shuffled within each group
     const shuffled = [...this.candidates()].sort(() => Math.random() - 0.5);
-    const isKnown = (a: Asked) => Number(this.progress.isDone(keys.qa(a.qa.id ?? a.qa.q)));
-    shuffled.sort((a, b) => isKnown(a) - isKnown(b));
-    this.asked.set(shuffled.slice(0, this.count()).map(a => ({ ...a })));
+    const isKnown = (id: string) => Number(this.progress.isDone(keys.qa(id)));
+    const picked = shuffled.sort((a, b) => isKnown(a.id) - isKnown(b.id)).slice(0, this.count());
+    // the setup page only knows the ids; the texts come with the subjects that were picked
+    this.preparing.set(true);
+    const subjects = await Promise.all([...new Set(picked.map(p => p.subjectId))].map(id => this.content.subject(id).load()));
+    this.preparing.set(false);
+    const texts = new Map(subjects.flatMap(s => s?.qa ?? []).map(qa => [qa.id ?? qa.q, qa]));
+    const asked = picked.flatMap(({ id, ...of }) => (texts.has(id) ? [{ ...of, qa: texts.get(id)! }] : []));
+    if (!asked.length) return; // could not be downloaded; the banner at the top says so
+    this.asked.set(asked);
     this.pos.set(0);
     this.startedAt = Date.now();
     this.phase.set('asking');
@@ -218,7 +237,7 @@ export class MockPage implements OnDestroy {
     const done = this.graded();
     if (done.length) {
       this.progress.addAttempt({
-        quizKey: QUIZ_KEY, score: this.nailed(), total: done.length,
+        quizKey: QUIZ_KEY[done.every(a => a.subjectId === 'ai-engineer-interview') ? 'ai' : 'java'], score: this.nailed(), total: done.length,
         answersJson: JSON.stringify(Object.fromEntries(done.map(a => [a.qa.id, a.grade]))),
         durationSeconds: Math.round((Date.now() - this.startedAt) / 1000),
       });

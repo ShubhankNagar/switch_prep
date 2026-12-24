@@ -1,0 +1,638 @@
+{
+ "labs": [
+  {
+   "id": "retry-backoff",
+   "week": 1,
+   "title": "Retry with backoff and jitter",
+   "minutes": 25,
+   "why": "The most common AI-flavoured coding question. It shows whether you know which errors can heal.",
+   "brief": "Write `call_with_retry(fn, ...)`, which calls `fn()` and returns its result.\n\n- Retry only when `fn` raises an `ApiError` whose `status` is 429 or 500 and above. Raise anything else at once.\n- Make at most `max_attempts` calls in total. If the last one fails, raise its error.\n- Before retry number `n` (0 for the first retry), wait a random time between 0 and `min(cap, base * 2 ** n)`. This is called full jitter.\n- If the error has a `retry_after`, never wait less than that.\n\nUse the `sleep` and `rand` that are passed in. `rand()` returns a number from 0 to 1. That is what makes it testable.",
+   "starter": "class ApiError(Exception):\n    def __init__(self, status, retry_after=None):\n        super().__init__(f\"HTTP {status}\")\n        self.status = status\n        self.retry_after = retry_after\n\n\ndef call_with_retry(fn, sleep, rand, max_attempts=4, base=0.5, cap=8.0):\n    # your code here\n    return fn()\n",
+   "tests": [
+    {
+     "name": "returns the result when the first call works",
+     "code": "waits = []\nassert call_with_retry(lambda: \"ok\", waits.append, lambda: 1.0) == \"ok\"\nassert waits == [], f\"should not wait, waited {waits}\""
+    },
+    {
+     "name": "retries a 429 and then succeeds",
+     "code": "calls, waits = [], []\ndef fn():\n    calls.append(1)\n    if len(calls) < 3: raise ApiError(429)\n    return \"done\"\nassert call_with_retry(fn, waits.append, lambda: 1.0) == \"done\"\nassert len(calls) == 3, f\"expected 3 calls, got {len(calls)}\"\nassert waits == [0.5, 1.0], f\"expected waits [0.5, 1.0], got {waits}\""
+    },
+    {
+     "name": "does not retry a 400",
+     "code": "calls = []\ndef fn():\n    calls.append(1); raise ApiError(400)\ntry:\n    call_with_retry(fn, lambda s: None, lambda: 1.0)\n    assert False, \"should raise\"\nexcept ApiError as e:\n    assert e.status == 400\nassert len(calls) == 1, f\"a 400 never heals, but it was called {len(calls)} times\""
+    },
+    {
+     "name": "gives up after max_attempts and does not wait after the last one",
+     "code": "calls, waits = [], []\ndef fn():\n    calls.append(1); raise ApiError(503)\ntry:\n    call_with_retry(fn, waits.append, lambda: 1.0, max_attempts=3)\n    assert False, \"should raise\"\nexcept ApiError as e:\n    assert e.status == 503\nassert len(calls) == 3, f\"expected 3 calls, got {len(calls)}\"\nassert len(waits) == 2, f\"expected 2 waits, got {len(waits)}\""
+    },
+    {
+     "name": "uses jitter and respects the cap",
+     "code": "waits = []\ndef fn(): raise ApiError(500)\ntry: call_with_retry(fn, waits.append, lambda: 0.5, max_attempts=7, base=1.0, cap=8.0)\nexcept ApiError: pass\nassert waits == [0.5, 1.0, 2.0, 4.0, 4.0, 4.0], f\"got {waits}\""
+    },
+    {
+     "name": "never waits less than retry_after",
+     "code": "calls, waits = [], []\ndef fn():\n    calls.append(1)\n    if len(calls) == 1: raise ApiError(429, retry_after=5)\n    return 1\ncall_with_retry(fn, waits.append, lambda: 0.1)\nassert waits == [5], f\"server asked for 5 s, waited {waits}\""
+    }
+   ],
+   "solution": "class ApiError(Exception):\n    def __init__(self, status, retry_after=None):\n        super().__init__(f\"HTTP {status}\")\n        self.status = status\n        self.retry_after = retry_after\n\n\ndef call_with_retry(fn, sleep, rand, max_attempts=4, base=0.5, cap=8.0):\n    for attempt in range(max_attempts):\n        try:\n            return fn()\n        except ApiError as e:\n            can_heal = e.status == 429 or e.status >= 500\n            if not can_heal or attempt == max_attempts - 1:\n                raise\n            wait = rand() * min(cap, base * 2 ** attempt)\n            sleep(max(wait, e.retry_after or 0))\n",
+   "hints": [
+    "Loop over `range(max_attempts)` with a try/except inside. A bare `raise` in the except block re-raises the same error.",
+    "Decide first whether the error can heal or this was the last attempt. Both cases mean `raise`.",
+    "The wait is `rand() * min(cap, base * 2 ** attempt)`, then `max()` with `retry_after or 0`."
+   ],
+   "followUp": {
+    "q": "A thousand workers all hit a rate limit in the same second. What happens without jitter, and what else would you add?",
+    "a": "They all wait the same time and hit the service together again. Jitter spreads them out. I would add a cap on total time, a shared token bucket so they stay under the limit in the first place, and a circuit breaker that stops calling when most calls fail."
+   },
+   "order": 1,
+   "lesson": "/ai/s1-models/s1-api"
+  },
+  {
+   "id": "validate-json",
+   "week": 1,
+   "title": "Parse a model's messy JSON",
+   "minutes": 25,
+   "why": "Models wrap JSON in prose and code fences. Naive parsing is the classic first production bug.",
+   "brief": "Write `parse_ticket(text)`. It finds the JSON object inside a model's reply and returns a clean dict, or raises `ValueError` with a message that says what is wrong.\n\n- The reply may contain text or code fences around the object. Strings inside the JSON may contain `{` and `}`.\n- `category` must be one of `billing`, `outage`, `how_to`, `unknown`.\n- `priority` must be a whole number from 1 to 5. A numeric string such as `\"2\"` is accepted and converted. `true` is not a number.\n- Return only `category` and `priority`. Ignore any other fields.\n\nThe error message goes back to the model for one repair attempt, so it must name the field.",
+   "starter": "import json\n\nCATEGORIES = {\"billing\", \"outage\", \"how_to\", \"unknown\"}\n\n\ndef parse_ticket(text):\n    # your code here\n    return json.loads(text)\n",
+   "tests": [
+    {
+     "name": "parses plain JSON",
+     "code": "assert parse_ticket('{\"category\": \"billing\", \"priority\": 2}') == {\"category\": \"billing\", \"priority\": 2}"
+    },
+    {
+     "name": "finds JSON inside a code fence with text around it",
+     "code": "fence = \"`\" * 3\nt = f'Sure! Here it is:\\n{fence}json\\n{{\"category\": \"outage\", \"priority\": 1}}\\n{fence}\\nHope this helps {{smile}}'\nassert parse_ticket(t) == {\"category\": \"outage\", \"priority\": 1}"
+    },
+    {
+     "name": "survives braces inside strings",
+     "code": "t = 'Result: {\"note\": \"use {curly} } braces\", \"category\": \"how_to\", \"priority\": 3} done'\nassert parse_ticket(t) == {\"category\": \"how_to\", \"priority\": 3}"
+    },
+    {
+     "name": "converts a numeric string",
+     "code": "assert parse_ticket('{\"category\": \"unknown\", \"priority\": \"4\"}')[\"priority\"] == 4"
+    },
+    {
+     "name": "rejects a bad category and names the field",
+     "code": "try:\n    parse_ticket('{\"category\": \"refund\", \"priority\": 2}'); assert False, \"should raise ValueError\"\nexcept ValueError as e:\n    assert \"category\" in str(e), f\"message should mention category: {e}\""
+    },
+    {
+     "name": "rejects bad priorities and names the field",
+     "code": "for bad in (\"9\", \"0\", \"true\", \"null\", '\"high\"', \"2.5\"):\n    try:\n        parse_ticket('{\"category\": \"billing\", \"priority\": %s}' % bad); assert False, f\"priority {bad} should be rejected\"\n    except ValueError as e:\n        assert \"priority\" in str(e), f\"message should mention priority: {e}\""
+    },
+    {
+     "name": "raises ValueError when there is no object at all",
+     "code": "for t in (\"\", \"I can't help with that.\", \"[1, 2]\"):\n    try:\n        parse_ticket(t); assert False, f\"should raise for {t!r}\"\n    except ValueError:\n        pass"
+    }
+   ],
+   "solution": "import json\n\nCATEGORIES = {\"billing\", \"outage\", \"how_to\", \"unknown\"}\n\n\ndef find_object(text):\n    decoder = json.JSONDecoder()\n    start = text.find(\"{\")\n    while start != -1:\n        try:\n            value, _ = decoder.raw_decode(text, start)\n            if isinstance(value, dict):\n                return value\n        except json.JSONDecodeError:\n            pass\n        start = text.find(\"{\", start + 1)\n    raise ValueError(\"no JSON object found in the reply\")\n\n\ndef parse_ticket(text):\n    data = find_object(text)\n    category = data.get(\"category\")\n    if category not in CATEGORIES:\n        raise ValueError(f\"category must be one of {sorted(CATEGORIES)}, got {category!r}\")\n\n    priority = data.get(\"priority\")\n    if isinstance(priority, str) and priority.isdigit():\n        priority = int(priority)\n    if isinstance(priority, bool) or not isinstance(priority, int) or not 1 <= priority <= 5:\n        raise ValueError(f\"priority must be a whole number from 1 to 5, got {data.get('priority')!r}\")\n    return {\"category\": category, \"priority\": priority}\n",
+   "hints": [
+    "Don't count braces yourself. `json.JSONDecoder().raw_decode(text, start)` parses one value starting at an index and ignores what follows.",
+    "Try `raw_decode` at each `{` until one gives you a dict.",
+    "In Python `True` is an `int`. Check `isinstance(x, bool)` first."
+   ],
+   "followUp": {
+    "q": "The provider offers schema-constrained output. Do you still need this function?",
+    "a": "The parsing part mostly goes away, but I still check the stop reason, because a cut-off answer is incomplete. And I still validate meaning: a schema can't know that the order number exists or that the total adds up."
+   },
+   "order": 2,
+   "lesson": "/ai/s1-models/s1-structured"
+  },
+  {
+   "id": "cost-calculator",
+   "week": 1,
+   "title": "What will it cost at scale?",
+   "minutes": 20,
+   "why": "'What would this cost at 100,000 requests a day?' comes up in nearly every design round.",
+   "brief": "Write `monthly_cost(...)`, returning the cost in dollars for 30 days.\n\nPrices are in dollars per **million** tokens. Of the input tokens, `cached_share` (0 to 1) is read from cache at `price_cached`. The rest is charged at `price_in`.\n\nThen write `cheapest(models, ...)`. Each model has a price and a `success` rate. A failed request goes to a person and costs `human_cost`. Return the **name** of the model with the lowest *total* cost per request, including people.",
+   "starter": "def monthly_cost(requests_per_day, tokens_in, tokens_out, price_in, price_out, cached_share=0.0, price_cached=0.0):\n    # your code here\n    return 0.0\n\n\ndef cheapest(models, tokens_in, tokens_out, human_cost):\n    # models: list of dicts with name, price_in, price_out, success\n    return models[0][\"name\"]\n",
+   "tests": [
+    {
+     "name": "prices input and output separately",
+     "code": "c = monthly_cost(100_000, 4000, 300, price_in=2, price_out=10)\nassert abs(c - 33_000) < 0.01, f\"expected 33000, got {c}\""
+    },
+    {
+     "name": "applies the cached price to the cached share only",
+     "code": "c = monthly_cost(100_000, 4000, 300, 2, 10, cached_share=0.75, price_cached=0.2)\nassert abs(c - 16_800) < 0.01, f\"expected 16800, got {c}\""
+    },
+    {
+     "name": "long output costs more than long input",
+     "code": "a = monthly_cost(1, 1000, 1000, 2, 10); b = monthly_cost(1, 2000, 100, 2, 10)\nassert a > b * 2, \"1,000 in and 1,000 out should cost more than twice 2,000 in and 100 out\""
+    },
+    {
+     "name": "picks the model with the lowest cost per finished task",
+     "code": "models = [dict(name=\"small\", price_in=0.1, price_out=0.5, success=0.70), dict(name=\"large\", price_in=4, price_out=20, success=0.95)]\nassert cheapest(models, 3000, 500, human_cost=2.0) == \"large\", \"a cheap model that sends 30% to people is expensive\"\nassert cheapest(models, 3000, 500, human_cost=0.01) == \"small\", \"when failures cost almost nothing, the small model wins\""
+    }
+   ],
+   "solution": "def monthly_cost(requests_per_day, tokens_in, tokens_out, price_in, price_out, cached_share=0.0, price_cached=0.0):\n    cached = tokens_in * cached_share\n    fresh = tokens_in - cached\n    per_request = (fresh * price_in + cached * price_cached + tokens_out * price_out) / 1_000_000\n    return per_request * requests_per_day * 30\n\n\ndef cheapest(models, tokens_in, tokens_out, human_cost):\n    def total(m):\n        model_cost = (tokens_in * m[\"price_in\"] + tokens_out * m[\"price_out\"]) / 1_000_000\n        return model_cost + (1 - m[\"success\"]) * human_cost\n    return min(models, key=total)[\"name\"]\n",
+   "hints": [
+    "Work out the cost of one request first. Divide by 1,000,000 once, at the end.",
+    "Split the input into a cached part and a fresh part.",
+    "Expected human cost per request is `(1 - success) * human_cost`. Use `min(models, key=...)`."
+   ],
+   "followUp": {
+    "q": "Your bill is $33,000 a month. Name three ways to cut it, in the order you'd try them.",
+    "a": "Cache the shared prefix, because it doesn't change the output. Then send less: fewer chunks, shorter answers. Then route easy requests to a small model, which needs an eval to prove quality holds. Batch anything that can wait."
+   },
+   "order": 3,
+   "lesson": "/ai/s1-models/s1-cost"
+  },
+  {
+   "id": "cosine-topk",
+   "week": 2,
+   "title": "Cosine similarity and top-k",
+   "minutes": 20,
+   "why": "Vector search in twenty lines. If you can write it, you can explain what a vector database adds.",
+   "brief": "Write `cosine(a, b)` and `top_k(query, docs, k, min_score=None)`.\n\n- `docs` is a list of `(doc_id, vector)`. Return a list of `(doc_id, score)`, best first.\n- Break ties by `doc_id` in ascending order, so results are stable.\n- A vector of all zeros has similarity 0 with everything. Don't divide by zero.\n- Raise `ValueError` if two vectors have different lengths. That usually means two embedding models got mixed.\n- Drop results below `min_score` when it is given. If `k` is larger than the list, return what there is.",
+   "starter": "import math\n\n\ndef cosine(a, b):\n    # your code here\n    return 0.0\n\n\ndef top_k(query, docs, k, min_score=None):\n    # your code here\n    return []\n",
+   "tests": [
+    {
+     "name": "same direction is 1, right angle is 0, opposite is -1",
+     "code": "assert abs(cosine([1, 2], [2, 4]) - 1) < 1e-9\nassert abs(cosine([1, 0], [0, 5])) < 1e-9\nassert abs(cosine([1, 0], [-3, 0]) + 1) < 1e-9"
+    },
+    {
+     "name": "handles a zero vector",
+     "code": "assert cosine([0, 0], [1, 1]) == 0"
+    },
+    {
+     "name": "rejects vectors of different length",
+     "code": "try:\n    cosine([1, 2], [1, 2, 3]); assert False, \"should raise ValueError\"\nexcept ValueError: pass"
+    },
+    {
+     "name": "returns the best k, best first",
+     "code": "docs = [(\"a\", [1, 0]), (\"b\", [1, 1]), (\"c\", [0, 1]), (\"d\", [-1, 0])]\ngot = [d for d, _ in top_k([1, 0.1], docs, 2)]\nassert got == [\"a\", \"b\"], f\"got {got}\""
+    },
+    {
+     "name": "breaks ties by id",
+     "code": "docs = [(\"z\", [2, 0]), (\"m\", [1, 0]), (\"a\", [5, 0])]\ngot = [d for d, _ in top_k([1, 0], docs, 3)]\nassert got == [\"a\", \"m\", \"z\"], f\"equal scores should sort by id, got {got}\""
+    },
+    {
+     "name": "applies min_score and copes with a large k",
+     "code": "docs = [(\"a\", [1, 0]), (\"b\", [0, 1])]\nassert [d for d, _ in top_k([1, 0], docs, 50, min_score=0.5)] == [\"a\"]\nassert len(top_k([1, 0], docs, 50)) == 2\nassert top_k([1, 0], [], 5) == []"
+    }
+   ],
+   "solution": "import math\n\n\ndef cosine(a, b):\n    if len(a) != len(b):\n        raise ValueError(f\"different dimensions: {len(a)} and {len(b)}\")\n    dot = sum(x * y for x, y in zip(a, b))\n    norm = math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b))\n    return dot / norm if norm else 0.0\n\n\ndef top_k(query, docs, k, min_score=None):\n    scored = [(doc_id, cosine(query, vec)) for doc_id, vec in docs]\n    if min_score is not None:\n        scored = [s for s in scored if s[1] >= min_score]\n    # rounding keeps equal scores equal despite floating-point noise\n    scored.sort(key=lambda s: (-round(s[1], 12), s[0]))\n    return scored[:k]\n",
+   "hints": [
+    "Cosine is the dot product divided by the product of the two lengths.",
+    "Sort with a tuple key: `(-score, doc_id)` gives best score first, then id.",
+    "Two parallel vectors may give 1.0 and 0.9999999999999998. Round inside the sort key."
+   ],
+   "followUp": {
+    "q": "This is O(n) per query. When does that stop being good enough, and what changes?",
+    "a": "Tens of thousands of vectors are fine. In the millions I'd use an approximate index such as HNSW, which is far faster and gives up a little recall. I'd measure recall against this exact version, so the brute-force code stays useful as ground truth."
+   },
+   "order": 4,
+   "lesson": "/ai/s2-retrieval/s2-embed"
+  },
+  {
+   "id": "chunker",
+   "week": 2,
+   "title": "Chunk text with overlap",
+   "minutes": 25,
+   "why": "A favourite live-coding task. The interviewer is waiting to see if you spot the infinite loop.",
+   "brief": "Write `chunk(words, size, overlap)`. It takes a list of words and returns a list of chunks (each a list of words).\n\n- Each chunk has at most `size` words. Each chunk after the first starts with the last `overlap` words of the one before.\n- Every word appears in at least one chunk. The last chunk must not be made only of overlap.\n- No words means no chunks.\n- Raise `ValueError` if `size` is below 1, or `overlap` is negative or not smaller than `size`.\n\nThen write `with_header(title, section, words)`, returning one string: `title > section: ` followed by the words joined with spaces. Leave out ` > section` when `section` is empty.",
+   "starter": "def chunk(words, size, overlap):\n    # your code here\n    return [words]\n\n\ndef with_header(title, section, words):\n    # your code here\n    return \" \".join(words)\n",
+   "tests": [
+    {
+     "name": "splits with overlap",
+     "code": "got = chunk(list(\"abcdefgh\"), 4, 1)\nassert got == [list(\"abcd\"), list(\"defg\"), list(\"gh\")], f\"got {got}\""
+    },
+    {
+     "name": "does not end with a chunk that is only overlap",
+     "code": "got = chunk(list(\"abcdefg\"), 4, 1)\nassert got == [list(\"abcd\"), list(\"defg\")], f\"got {got}\""
+    },
+    {
+     "name": "short and empty text",
+     "code": "assert chunk([\"hi\"], 10, 3) == [[\"hi\"]]\nassert chunk([], 10, 3) == [], \"no words should give no chunks\""
+    },
+    {
+     "name": "rejects settings that would loop forever",
+     "code": "for size, overlap in ((5, 5), (5, 9), (0, 0), (5, -1)):\n    try:\n        chunk(list(\"abc\"), size, overlap); assert False, f\"size={size}, overlap={overlap} should raise ValueError\"\n    except ValueError: pass"
+    },
+    {
+     "name": "loses no words for many sizes",
+     "code": "words = [str(i) for i in range(97)]\nfor size in range(1, 20):\n    for overlap in range(size):\n        cs = chunk(words, size, overlap)\n        assert all(0 < len(c) <= size for c in cs)\n        rebuilt = cs[0] + [w for c in cs[1:] for w in c[overlap:]]\n        assert rebuilt == words, f\"words lost or repeated at size={size}, overlap={overlap}\""
+    },
+    {
+     "name": "adds a header",
+     "code": "assert with_header(\"Leave policy\", \"Sick leave\", [\"The\", \"limit\", \"is\", \"14\", \"days.\"]) == \"Leave policy > Sick leave: The limit is 14 days.\"\nassert with_header(\"FAQ\", \"\", [\"Hi\"]) == \"FAQ: Hi\""
+    }
+   ],
+   "solution": "def chunk(words, size, overlap):\n    if size < 1 or overlap < 0 or overlap >= size:\n        raise ValueError(\"need size >= 1 and 0 <= overlap < size\")\n    chunks, start = [], 0\n    while start < len(words):\n        chunks.append(words[start:start + size])\n        if start + size >= len(words):\n            break                      # the rest would be overlap only\n        start += size - overlap\n    return chunks\n\n\ndef with_header(title, section, words):\n    where = f\"{title} > {section}\" if section else title\n    return f\"{where}: {' '.join(words)}\"\n",
+   "hints": [
+    "Move the start forward by `size - overlap` each time.",
+    "If that step is 0 or negative you never finish. Check it before the loop.",
+    "Stop as soon as a chunk reaches the end of the text. Otherwise you add a last chunk that repeats old words."
+   ],
+   "followUp": {
+    "q": "Words are a rough unit. How would you do this for a real document?",
+    "a": "Count tokens with the embedding model's own tokenizer, split on headings and paragraphs first, and only cut inside a paragraph when it's too long. Keep tables whole with their header row, and store source, version and access groups with each chunk."
+   },
+   "order": 5,
+   "lesson": "/ai/s2-retrieval/s2-chunk"
+  },
+  {
+   "id": "rrf-fusion",
+   "week": 2,
+   "title": "Fuse two rankings with RRF",
+   "minutes": 20,
+   "why": "Hybrid search is on most RAG checklists. This is the piece people name but can't write.",
+   "brief": "Write `rrf(rankings, k=60, weights=None, top=None)`.\n\n- `rankings` is a list of ranked lists of document ids, best first.\n- A document gets `weight / (k + rank)` from each list it appears in, with rank starting at **1**. Add these up.\n- `weights` defaults to 1 for every list.\n- If a list contains the same id twice, count only its best position.\n- Return ids from best to worst, ties broken by id. Return only the first `top` when it is given.",
+   "starter": "def rrf(rankings, k=60, weights=None, top=None):\n    # your code here\n    return rankings[0] if rankings else []\n",
+   "tests": [
+    {
+     "name": "a document found by both searches beats one found by a single search",
+     "code": "got = rrf([[\"a\", \"b\", \"c\"], [\"b\", \"d\", \"a\"]])\nassert got[0] == \"b\" and got[1] == \"a\", f\"got {got}\"\nassert set(got) == {\"a\", \"b\", \"c\", \"d\"}"
+    },
+    {
+     "name": "ranks start at 1",
+     "code": "# with k=0: x scores 1/1, y scores 1/2 + 1/3 = 0.83\ngot = rrf([[\"x\", \"y\"], [\"p\", \"q\", \"y\"]], k=0)\nassert got[:2] == [\"p\", \"x\"], f\"got {got}\"\nassert got[2] == \"y\""
+    },
+    {
+     "name": "uses weights",
+     "code": "got = rrf([[\"kw\"], [\"vec\"]], weights=[1, 3])\nassert got == [\"vec\", \"kw\"], f\"got {got}\""
+    },
+    {
+     "name": "counts a repeated id once, at its best rank",
+     "code": "got = rrf([[\"a\", \"b\", \"b\", \"b\", \"b\"], [\"a\"]])\nassert got == [\"a\", \"b\"]\ngot = rrf([[\"x\", \"y\", \"y\"], [\"x2\", \"z\"]], k=1)\nassert got.index(\"y\") > got.index(\"x\"), f\"repeats must not add up, got {got}\""
+    },
+    {
+     "name": "breaks ties by id and applies top",
+     "code": "assert rrf([[\"b\"], [\"a\"]]) == [\"a\", \"b\"]\nassert rrf([[\"a\", \"b\", \"c\"]], top=2) == [\"a\", \"b\"]\nassert rrf([]) == []"
+    }
+   ],
+   "solution": "from collections import defaultdict\n\n\ndef rrf(rankings, k=60, weights=None, top=None):\n    weights = weights or [1] * len(rankings)\n    scores = defaultdict(float)\n    for ranking, weight in zip(rankings, weights):\n        seen = set()\n        for rank, doc_id in enumerate(ranking, start=1):\n            if doc_id in seen:\n                continue\n            seen.add(doc_id)\n            scores[doc_id] += weight / (k + rank)\n    ordered = sorted(scores, key=lambda d: (-scores[d], d))\n    return ordered[:top]\n",
+   "hints": [
+    "`enumerate(ranking, start=1)` gives you the rank.",
+    "A `defaultdict(float)` lets you add to a score without checking if it exists.",
+    "`ordered[:None]` returns the whole list, so `top` needs no special case."
+   ],
+   "followUp": {
+    "q": "Why is k = 60, and what happens if you make it 1?",
+    "a": "A large k flattens the gap between rank 1 and rank 5, so agreement between lists matters more than one top hit. With k = 1 the first position of either list dominates. 60 comes from the original paper and works well enough that I'd tune other things first."
+   },
+   "order": 6,
+   "lesson": "/ai/s2-retrieval/s2-hybrid"
+  },
+  {
+   "id": "retrieval-metrics",
+   "week": 2,
+   "title": "Recall@k, MRR and nDCG",
+   "minutes": 25,
+   "why": "You can't say 'retrieval improved' without these. Interviewers ask you to define them, then to code one.",
+   "brief": "`results` is one ranked list of document ids. `relevant` is the set of ids that answer the question.\n\n- `recall_at_k(results, relevant, k)`: the share of relevant ids found in the first `k`.\n- `mrr(all_results, all_relevant)`: for each question, 1 divided by the rank of the first relevant hit, or 0 if there is none. Return the average.\n- `ndcg_at_k(results, gains, k)`: `gains` maps id to a relevance grade. DCG adds up `gain / log2(rank + 1)` with rank from 1. Divide by the DCG of the best possible order. Return 0 if nothing has a gain.\n\nIf `relevant` is empty, `recall_at_k` returns `None`: the question has no answer, so it must be left out of the average.",
+   "starter": "import math\n\n\ndef recall_at_k(results, relevant, k):\n    return 0.0\n\n\ndef mrr(all_results, all_relevant):\n    return 0.0\n\n\ndef ndcg_at_k(results, gains, k):\n    return 0.0\n",
+   "tests": [
+    {
+     "name": "recall@k counts the share that was found",
+     "code": "assert recall_at_k([\"a\", \"x\", \"b\", \"y\"], {\"a\", \"b\", \"c\"}, 2) == 1/3\nassert recall_at_k([\"a\", \"x\", \"b\", \"y\"], {\"a\", \"b\", \"c\"}, 4) == 2/3"
+    },
+    {
+     "name": "recall@k is None for a question with no answer",
+     "code": "assert recall_at_k([\"a\"], set(), 5) is None"
+    },
+    {
+     "name": "duplicates in the results don't count twice",
+     "code": "assert recall_at_k([\"a\", \"a\", \"a\"], {\"a\", \"b\"}, 3) == 0.5"
+    },
+    {
+     "name": "mrr averages the first hit",
+     "code": "got = mrr([[\"x\", \"a\"], [\"b\"], [\"q\", \"r\"]], [{\"a\"}, {\"b\"}, {\"z\"}])\nassert abs(got - (0.5 + 1 + 0) / 3) < 1e-9, f\"got {got}\"\nassert mrr([], []) == 0"
+    },
+    {
+     "name": "ndcg is 1 for the ideal order and lower otherwise",
+     "code": "g = {\"a\": 3, \"b\": 2, \"c\": 1}\nassert abs(ndcg_at_k([\"a\", \"b\", \"c\"], g, 3) - 1) < 1e-9\nworse = ndcg_at_k([\"c\", \"b\", \"a\"], g, 3)\nassert 0.7 < worse < 0.9, f\"got {worse}\"\nassert ndcg_at_k([\"x\"], {}, 3) == 0"
+    },
+    {
+     "name": "ndcg compares with the best order of all documents, not only the found ones",
+     "code": "got = ndcg_at_k([\"b\"], {\"a\": 3, \"b\": 1}, 2)\nassert abs(got - 1 / (3 + 1 / math.log2(3))) < 1e-9, f\"got {got}\""
+    }
+   ],
+   "solution": "import math\n\n\ndef recall_at_k(results, relevant, k):\n    if not relevant:\n        return None\n    return len(set(results[:k]) & set(relevant)) / len(relevant)\n\n\ndef mrr(all_results, all_relevant):\n    total = 0.0\n    for results, relevant in zip(all_results, all_relevant):\n        for rank, doc_id in enumerate(results, start=1):\n            if doc_id in relevant:\n                total += 1 / rank\n                break\n    return total / len(all_results) if all_results else 0.0\n\n\ndef dcg(values):\n    return sum(g / math.log2(rank + 1) for rank, g in enumerate(values, start=1))\n\n\ndef ndcg_at_k(results, gains, k):\n    actual = dcg([gains.get(d, 0) for d in results[:k]])\n    best = dcg(sorted(gains.values(), reverse=True)[:k])\n    return actual / best if best else 0.0\n",
+   "hints": [
+    "Use sets for recall: the intersection of the first k results and the relevant ids.",
+    "For MRR, `break` after the first hit in each list.",
+    "Write a small `dcg(values)` helper and call it twice: on your order, and on the gains sorted from high to low."
+   ],
+   "followUp": {
+    "q": "Recall@50 is 0.94 and recall@5 is 0.61. What do you do?",
+    "a": "The right passage is found but ranked too low, so I add a reranker over the top 50. If recall@50 were 0.61, I'd fix search or chunking, because a reranker can't recover what was never retrieved."
+   },
+   "order": 7,
+   "lesson": "/ai/s2-retrieval/s2-ragqa"
+  },
+  {
+   "id": "judge-agreement",
+   "week": 3,
+   "title": "Can you trust your LLM judge?",
+   "minutes": 20,
+   "why": "Most candidates say 'we used an LLM judge'. Very few can show that it was right.",
+   "brief": "`human` and `judge` are lists of booleans of equal length. `True` means pass.\n\nWrite `agreement(human, judge)` returning a dict with:\n\n- `accuracy`: share of equal answers\n- `tpr`: of the cases people **passed**, the share the judge passed\n- `tnr`: of the cases people **failed**, the share the judge failed\n- `kappa`: Cohen's kappa, `(accuracy - chance) / (1 - chance)`. Chance is the probability that both say pass plus the probability that both say fail, using each one's own pass rate.\n\nUse `None` for any value that would divide by zero. Then write `true_pass_rate(observed, tpr, tnr)`: the judge's pass rate corrected for its known errors, `(observed + tnr - 1) / (tpr + tnr - 1)`, kept between 0 and 1. Return `None` when the judge is no better than guessing (`tpr + tnr` is 1 or less).",
+   "starter": "def agreement(human, judge):\n    # your code here\n    return {\"accuracy\": 1.0, \"tpr\": 1.0, \"tnr\": 1.0, \"kappa\": 1.0}\n\n\ndef true_pass_rate(observed, tpr, tnr):\n    # your code here\n    return observed\n",
+   "tests": [
+    {
+     "name": "the lazy judge: 90% accurate and useless",
+     "code": "human = [True] * 90 + [False] * 10\nr = agreement(human, [True] * 100)\nassert abs(r[\"accuracy\"] - 0.9) < 1e-9\nassert r[\"tpr\"] == 1.0\nassert r[\"tnr\"] == 0.0, \"it never catches a bad answer\"\nassert abs(r[\"kappa\"]) < 1e-9, f\"kappa should be 0, got {r['kappa']}\""
+    },
+    {
+     "name": "computes all four numbers",
+     "code": "human = [True] * 40 + [False] * 20\njudge = [True] * 36 + [False] * 4 + [True] * 5 + [False] * 15\nr = agreement(human, judge)\nassert abs(r[\"accuracy\"] - 51/60) < 1e-9\nassert abs(r[\"tpr\"] - 0.9) < 1e-9 and abs(r[\"tnr\"] - 0.75) < 1e-9\nassert abs(r[\"kappa\"] - 0.65823) < 1e-4, f\"got {r['kappa']}\""
+    },
+    {
+     "name": "returns None instead of dividing by zero",
+     "code": "r = agreement([True, True], [True, False])\nassert r[\"tnr\"] is None, \"no failed cases, so tnr is unknown\"\nr = agreement([True, True], [True, True])\nassert r[\"kappa\"] is None"
+    },
+    {
+     "name": "corrects the pass rate",
+     "code": "got = true_pass_rate(0.80, 0.9, 0.75)\nassert abs(got - 0.55 / 0.65) < 1e-9, f\"got {got}\"\nassert true_pass_rate(0.99, 0.9, 0.9) == 1, \"keep it at most 1\"\nassert true_pass_rate(0.05, 0.9, 0.9) == 0, \"keep it at least 0\"\nassert true_pass_rate(0.5, 0.5, 0.5) is None, \"a coin toss can't be corrected\""
+    }
+   ],
+   "solution": "def share(hits, total):\n    return hits / total if total else None\n\n\ndef agreement(human, judge):\n    n = len(human)\n    pairs = list(zip(human, judge))\n    both_pass = sum(h and j for h, j in pairs)\n    both_fail = sum(not h and not j for h, j in pairs)\n    human_pass, judge_pass = sum(human), sum(judge)\n\n    accuracy = share(both_pass + both_fail, n)\n    kappa = None\n    if n:\n        p, q = human_pass / n, judge_pass / n\n        chance = p * q + (1 - p) * (1 - q)\n        if chance < 1:\n            kappa = (accuracy - chance) / (1 - chance)\n    return {\"accuracy\": accuracy, \"tpr\": share(both_pass, human_pass), \"tnr\": share(both_fail, n - human_pass), \"kappa\": kappa}\n\n\ndef true_pass_rate(observed, tpr, tnr):\n    if tpr + tnr <= 1:\n        return None\n    return min(1, max(0, (observed + tnr - 1) / (tpr + tnr - 1)))\n",
+   "hints": [
+    "Count two things: both said pass, and both said fail. Everything else follows from those and the totals.",
+    "tpr divides by the number people passed. tnr divides by the number people failed.",
+    "Chance agreement is `p*q + (1-p)*(1-q)`, where p and q are the two pass rates."
+   ],
+   "followUp": {
+    "q": "Your judge has a TPR of 0.95 and a TNR of 0.55. Would you use it as a release gate?",
+    "a": "No. It misses almost half of the bad answers, so a regression could pass. I'd read the misses, tighten the definition of failure, add examples of the kinds it misses, and measure again on held-out labels. Until then I'd use it only to rank cases for people to review."
+   },
+   "order": 8,
+   "lesson": "/ai/s3-evals/s3-judge"
+  },
+  {
+   "id": "is-it-better",
+   "week": 3,
+   "title": "Is version B really better?",
+   "minutes": 25,
+   "why": "Saying '83% beats 80%' without this is the quickest way to lose an eval-minded interviewer.",
+   "brief": "**1.** `wilson(passed, total, z=1.96)` returns the `(low, high)` 95% Wilson interval for a pass rate:\n\n- `p = passed / total`\n- `centre = (p + z²/(2n)) / (1 + z²/n)`\n- `half = z / (1 + z²/n) * sqrt(p(1-p)/n + z²/(4n²))`\n\nReturn `(0.0, 1.0)` when `total` is 0.\n\n**2.** `compare(old, new)` takes two lists of booleans for the **same** cases and returns a dict: `fixed` (fail to pass), `broken` (pass to fail), and `p_value` from a two-sided sign test on the changed cases only. With `n = fixed + broken` and `m = max(fixed, broken)`, the p-value is `2 × P(X ≥ m)` for `n` fair coin tosses, at most 1. If nothing changed it is 1.\n\n**3.** `should_ship(old, new)` is true only if `p_value < 0.05` and more was fixed than broken.",
+   "starter": "import math\n\n\ndef wilson(passed, total, z=1.96):\n    return (0.0, 1.0)\n\n\ndef compare(old, new):\n    return {\"fixed\": 0, \"broken\": 0, \"p_value\": 1.0}\n\n\ndef should_ship(old, new):\n    return sum(new) > sum(old)\n",
+   "tests": [
+    {
+     "name": "80 out of 100 is somewhere between 71% and 87%",
+     "code": "lo, hi = wilson(80, 100)\nassert abs(lo - 0.711) < 0.001 and abs(hi - 0.867) < 0.001, f\"got {lo:.3f}, {hi:.3f}\""
+    },
+    {
+     "name": "handles perfect and empty sets",
+     "code": "lo, hi = wilson(20, 20)\nassert 0.83 < lo < 0.85 and hi <= 1.0000001, f\"20 out of 20 is not proof of 100%, got {lo:.3f}\"\nassert wilson(0, 0) == (0.0, 1.0)"
+    },
+    {
+     "name": "counts fixed and broken cases",
+     "code": "r = compare([True, False, False, True], [True, True, False, False])\nassert r[\"fixed\"] == 1 and r[\"broken\"] == 1 and r[\"p_value\"] == 1, f\"got {r}\""
+    },
+    {
+     "name": "9 fixed and 6 broken is noise",
+     "code": "old = [False] * 9 + [True] * 6 + [True] * 74 + [False] * 11\nnew = [True] * 9 + [False] * 6 + [True] * 74 + [False] * 11\nr = compare(old, new)\nassert abs(r[\"p_value\"] - 0.6072) < 0.001, f\"got {r['p_value']}\"\nassert should_ship(old, new) is False, \"3 points up, but close to a coin toss\""
+    },
+    {
+     "name": "12 fixed and 2 broken is real",
+     "code": "old = [False] * 12 + [True] * 2 + [True] * 86\nnew = [True] * 12 + [False] * 2 + [True] * 86\nr = compare(old, new)\nassert abs(r[\"p_value\"] - 0.01294) < 0.0005, f\"got {r['p_value']}\"\nassert should_ship(old, new) is True\nassert should_ship(new, old) is False, \"significantly worse must not ship\""
+    },
+    {
+     "name": "nothing changed",
+     "code": "assert compare([True] * 5, [True] * 5) == {\"fixed\": 0, \"broken\": 0, \"p_value\": 1.0}"
+    }
+   ],
+   "solution": "import math\n\n\ndef wilson(passed, total, z=1.96):\n    if total == 0:\n        return (0.0, 1.0)\n    p, z2 = passed / total, z * z\n    scale = 1 + z2 / total\n    centre = (p + z2 / (2 * total)) / scale\n    half = z / scale * math.sqrt(p * (1 - p) / total + z2 / (4 * total * total))\n    return (centre - half, centre + half)\n\n\ndef compare(old, new):\n    fixed = sum(not o and n for o, n in zip(old, new))\n    broken = sum(o and not n for o, n in zip(old, new))\n    n, m = fixed + broken, max(fixed, broken)\n    if n == 0:\n        return {\"fixed\": 0, \"broken\": 0, \"p_value\": 1.0}\n    tail = sum(math.comb(n, i) for i in range(m, n + 1)) / 2 ** n\n    return {\"fixed\": fixed, \"broken\": broken, \"p_value\": min(1.0, 2 * tail)}\n\n\ndef should_ship(old, new):\n    r = compare(old, new)\n    return r[\"p_value\"] < 0.05 and r[\"fixed\"] > r[\"broken\"]\n",
+   "hints": [
+    "Translate the Wilson formula line by line. Name `1 + z²/n` once and reuse it.",
+    "Cases that didn't change tell you nothing about which version is better, so the test ignores them.",
+    "`math.comb(n, i) / 2**n` is the chance of exactly i heads in n fair tosses."
+   ],
+   "followUp": {
+    "q": "You have 100 cases and need to detect a move from 80% to 85%. Can you?",
+    "a": "Not with two independent samples: that takes about 900 cases each. Comparing on the same cases helps, because only the changed ones count. I'd also read every flipped case, since what broke often matters more than how many."
+   },
+   "order": 9,
+   "lesson": "/ai/s3-evals/s3-stats"
+  },
+  {
+   "id": "agent-loop",
+   "week": 4,
+   "title": "Build an agent loop",
+   "minutes": 35,
+   "why": "Frameworks hide this. Interviewers ask you to write it so they can see what you understand.",
+   "brief": "`model(messages)` stands in for a real LLM. It returns one of:\n\n- `{\"stop\": \"end\", \"text\": \"...\"}`: finished\n- `{\"stop\": \"tools\", \"calls\": [{\"id\": \"1\", \"name\": \"add\", \"args\": {...}}, ...]}`: wants tools\n\nWrite `run_agent(model, tools, task, max_steps=5)`. `tools` maps a name to a Python function called with `**args`. Return the final text.\n\n- Start with `messages = [{\"role\": \"user\", \"content\": task}]`. After every model turn, append `{\"role\": \"assistant\", \"content\": reply}`.\n- Run **all** calls in a turn and append **one** message: `{\"role\": \"tool\", \"results\": [{\"id\", \"content\", \"error\"}]}`, in the same order. `content` is `str(result)`.\n- An unknown tool, or a tool that raises, must not crash the loop. Return `error: True`, with a message that includes the tool name.\n- If the model repeats a call with the same name and arguments that it already made, don't run it. Return `error: True` and a message containing the word `already`.\n- After `max_steps` model turns without an answer, raise `StepLimit`.",
+   "starter": "import json\n\n\nclass StepLimit(Exception):\n    pass\n\n\ndef run_agent(model, tools, task, max_steps=5):\n    messages = [{\"role\": \"user\", \"content\": task}]\n    reply = model(messages)\n    # your code here\n    return reply.get(\"text\")\n",
+   "tests": [
+    {
+     "name": "answers without tools",
+     "code": "assert run_agent(lambda m: {\"stop\": \"end\", \"text\": \"hi\"}, {}, \"hello\") == \"hi\""
+    },
+    {
+     "name": "runs a tool and sends the result back",
+     "code": "def model(m):\n    if m[-1][\"role\"] == \"user\":\n        return {\"stop\": \"tools\", \"calls\": [{\"id\": \"1\", \"name\": \"add\", \"args\": {\"a\": 2, \"b\": 3}}]}\n    r = m[-1][\"results\"][0]\n    assert r[\"id\"] == \"1\" and r[\"error\"] is False, f\"bad result {r}\"\n    return {\"stop\": \"end\", \"text\": \"sum is \" + r[\"content\"]}\nassert run_agent(model, {\"add\": lambda a, b: a + b}, \"2+3?\") == \"sum is 5\""
+    },
+    {
+     "name": "answers all calls of one turn in one message",
+     "code": "def model(m):\n    if len(m) == 1:\n        return {\"stop\": \"tools\", \"calls\": [{\"id\": \"x\", \"name\": \"sq\", \"args\": {\"n\": 2}}, {\"id\": \"y\", \"name\": \"sq\", \"args\": {\"n\": 3}}]}\n    assert [q[\"role\"] for q in m] == [\"user\", \"assistant\", \"tool\"], [q[\"role\"] for q in m]\n    assert [r[\"id\"] for r in m[-1][\"results\"]] == [\"x\", \"y\"], \"one message with both results, in order\"\n    return {\"stop\": \"end\", \"text\": \",\".join(r[\"content\"] for r in m[-1][\"results\"])}\nassert run_agent(model, {\"sq\": lambda n: n * n}, \"go\") == \"4,9\""
+    },
+    {
+     "name": "turns failures into messages the model can read",
+     "code": "seen = []\ndef boom(): raise RuntimeError(\"db down\")\ndef model(m):\n    if len(m) == 1: return {\"stop\": \"tools\", \"calls\": [{\"id\": \"1\", \"name\": \"boom\", \"args\": {}}, {\"id\": \"2\", \"name\": \"nope\", \"args\": {}}]}\n    seen.extend(m[-1][\"results\"]); return {\"stop\": \"end\", \"text\": \"recovered\"}\nassert run_agent(model, {\"boom\": boom}, \"go\") == \"recovered\"\nassert all(r[\"error\"] is True for r in seen)\nassert \"boom\" in seen[0][\"content\"] and \"db down\" in seen[0][\"content\"], seen[0]\nassert \"nope\" in seen[1][\"content\"], seen[1]"
+    },
+    {
+     "name": "does not repeat an identical call",
+     "code": "ran = []\ndef model(m):\n    if len(m) < 5: return {\"stop\": \"tools\", \"calls\": [{\"id\": str(len(m)), \"name\": \"pay\", \"args\": {\"rs\": 10, \"to\": \"A\"} if len(m) == 1 else {\"to\": \"A\", \"rs\": 10}}]}\n    last = m[-1][\"results\"][0]\n    assert last[\"error\"] is True and \"already\" in last[\"content\"], last\n    return {\"stop\": \"end\", \"text\": \"ok\"}\nrun_agent(model, {\"pay\": lambda rs, to: ran.append(rs)}, \"pay A\")\nassert ran == [10], f\"paid {len(ran)} times\""
+    },
+    {
+     "name": "stops at the step limit",
+     "code": "n = []\ndef model(m):\n    n.append(1); return {\"stop\": \"tools\", \"calls\": [{\"id\": \"1\", \"name\": \"f\", \"args\": {\"i\": len(n)}}]}\ntry:\n    run_agent(model, {\"f\": lambda i: i}, \"loop\", max_steps=3); assert False, \"should raise StepLimit\"\nexcept StepLimit: pass\nassert len(n) == 3, f\"expected 3 model turns, got {len(n)}\""
+    }
+   ],
+   "solution": "import json\n\n\nclass StepLimit(Exception):\n    pass\n\n\ndef run_agent(model, tools, task, max_steps=5):\n    messages = [{\"role\": \"user\", \"content\": task}]\n    made = set()\n\n    def run_call(call):\n        name, args = call[\"name\"], call[\"args\"]\n        signature = (name, json.dumps(args, sort_keys=True))\n        if name not in tools:\n            return f\"unknown tool {name}; available: {sorted(tools)}\", True\n        if signature in made:\n            return f\"you already called {name} with these arguments; use the earlier result\", True\n        made.add(signature)\n        try:\n            return str(tools[name](**args)), False\n        except Exception as e:\n            return f\"{name} failed: {e}\", True\n\n    for _ in range(max_steps):\n        reply = model(messages)\n        messages.append({\"role\": \"assistant\", \"content\": reply})\n        if reply[\"stop\"] == \"end\":\n            return reply[\"text\"]\n        results = []\n        for call in reply[\"calls\"]:\n            content, error = run_call(call)\n            results.append({\"id\": call[\"id\"], \"content\": content, \"error\": error})\n        messages.append({\"role\": \"tool\", \"results\": results})\n    raise StepLimit(f\"no answer after {max_steps} steps\")\n",
+   "hints": [
+    "The outer loop is `for _ in range(max_steps)`. Inside: call the model, append its reply, return if finished, otherwise run the tools.",
+    "Put one call in a helper that returns `(content, error)`. The try/except lives there.",
+    "To spot repeats, store `(name, json.dumps(args, sort_keys=True))` in a set. `sort_keys` makes the order of arguments irrelevant."
+   ],
+   "followUp": {
+    "q": "Blocking repeated calls is crude. When would it be wrong, and what would you do in production?",
+    "a": "It is wrong for reads whose answer changes, such as checking a job's status. I'd mark each tool as a read or a write, allow repeated reads with a cap, and give writes an idempotency key that the receiving system enforces. I'd also add a money and time budget."
+   },
+   "order": 10,
+   "lesson": "/ai/s4-agents/s4-agentloop"
+  },
+  {
+   "id": "token-bucket",
+   "week": 5,
+   "title": "Token bucket rate limiter",
+   "minutes": 25,
+   "why": "Classic backend question with an AI twist: requests cost different amounts.",
+   "brief": "Build a rate limiter that charges by tokens.\n\n`TokenBucket(capacity, refill_per_second, now)` starts full. `now` is a function that returns the time in seconds.\n\n- `try_take(cost)` returns `True` and spends the tokens if enough are available. Otherwise it returns `False` and spends nothing.\n- `wait_time(cost)` returns how many seconds until `cost` tokens will be available, or 0. If `cost` is larger than the capacity it can never succeed, so raise `ValueError`.\n- `settle(estimated, actual)` corrects the balance once the real usage is known. The balance may go below zero, but never above capacity.\n\nRefill by calculation from the elapsed time. Don't use a background thread.",
+   "starter": "class TokenBucket:\n    def __init__(self, capacity, refill_per_second, now):\n        self.capacity = capacity\n        self.rate = refill_per_second\n        self.now = now\n        # your code here\n\n    def try_take(self, cost):\n        return True\n\n    def wait_time(self, cost):\n        return 0\n\n    def settle(self, estimated, actual):\n        pass\n",
+   "tests": [
+    {
+     "name": "starts full, then refuses",
+     "code": "t = [0.0]; b = TokenBucket(100, 10, lambda: t[0])\nassert b.try_take(60) is True\nassert b.try_take(60) is False\nassert b.try_take(40) is True, \"a refused request must not spend anything\""
+    },
+    {
+     "name": "refills with time, up to the capacity",
+     "code": "t = [0.0]; b = TokenBucket(100, 10, lambda: t[0])\nb.try_take(100); t[0] = 3\nassert b.try_take(31) is False\nassert b.try_take(30) is True\nt[0] = 1000\nassert b.try_take(101) is False, \"must not fill past the capacity\"\nassert b.try_take(100) is True"
+    },
+    {
+     "name": "tells you how long to wait",
+     "code": "t = [0.0]; b = TokenBucket(100, 10, lambda: t[0])\nassert b.wait_time(50) == 0\nb.try_take(100)\nassert abs(b.wait_time(50) - 5) < 1e-9, b.wait_time(50)\nt[0] = 2\nassert abs(b.wait_time(50) - 3) < 1e-9, b.wait_time(50)"
+    },
+    {
+     "name": "an impossible request raises instead of waiting forever",
+     "code": "b = TokenBucket(100, 10, lambda: 0.0)\ntry:\n    b.wait_time(101); assert False, \"should raise ValueError\"\nexcept ValueError: pass"
+    },
+    {
+     "name": "settles the difference between estimate and reality",
+     "code": "t = [0.0]; b = TokenBucket(100, 10, lambda: t[0])\nb.try_take(50); b.settle(50, 90)          # used 40 more than expected\nassert b.try_take(11) is False and b.try_take(10) is True\nb.settle(10, 40)                          # may go into debt\nassert abs(b.wait_time(10) - 4) < 1e-9, b.wait_time(10)\nc = TokenBucket(100, 10, lambda: 0.0); c.settle(50, 0)\nassert c.try_take(101) is False, \"a refund must not exceed the capacity\""
+    }
+   ],
+   "solution": "class TokenBucket:\n    def __init__(self, capacity, refill_per_second, now):\n        self.capacity = capacity\n        self.rate = refill_per_second\n        self.now = now\n        self.tokens = capacity\n        self.updated = now()\n\n    def _refill(self):\n        t = self.now()\n        self.tokens = min(self.capacity, self.tokens + (t - self.updated) * self.rate)\n        self.updated = t\n\n    def try_take(self, cost):\n        self._refill()\n        if cost > self.tokens:\n            return False\n        self.tokens -= cost\n        return True\n\n    def wait_time(self, cost):\n        if cost > self.capacity:\n            raise ValueError(\"cost is larger than the bucket\")\n        self._refill()\n        return max(0, (cost - self.tokens) / self.rate)\n\n    def settle(self, estimated, actual):\n        self._refill()\n        self.tokens = min(self.capacity, self.tokens + estimated - actual)\n",
+   "hints": [
+    "Store two values: the current tokens and when you last updated them.",
+    "Write `_refill()` once and call it at the start of every method.",
+    "`settle` adds `estimated - actual`, which is negative when you used more than you guessed."
+   ],
+   "followUp": {
+    "q": "You run eight copies of this service. What breaks, and how do you fix it?",
+    "a": "Each copy has its own bucket, so users get eight times the limit. I'd move the state to Redis and do the refill and the take in one Lua script, so it's atomic. If Redis is down I'd fall back to a small local limit, not to no limit."
+   },
+   "order": 11,
+   "lesson": "/ai/s5-production/s5-serving"
+  },
+  {
+   "id": "permission-retrieval",
+   "week": 5,
+   "title": "Retrieval that respects permissions",
+   "minutes": 25,
+   "why": "Multi-tenant access is the question that catches most RAG candidates.",
+   "brief": "Each document is a dict: `id`, `tenant`, `groups` (a set, where an empty set means everyone in that tenant), `score` and `text`.\nA user is a dict: `id`, `tenant` and `groups` (a set).\n\n- `search(docs, user, k)` returns the ids of the best `k` documents **this user may see**. Filter first, then cut to `k`. Sort by score, best first, then by id.\n- `cache_key(user, question)` returns a key that two users share **only** if they would see the same documents. Case and extra spaces in the question must not matter.\n- `check_citations(answer, allowed_ids)` finds markers like `[d12]` in the answer. It returns `(valid, invalid)`: two lists of ids, in order of first appearance, with no repeats.",
+   "starter": "import re\n\n\ndef search(docs, user, k):\n    best = sorted(docs, key=lambda d: -d[\"score\"])[:k]\n    return [d[\"id\"] for d in best if d[\"tenant\"] == user[\"tenant\"]]\n\n\ndef cache_key(user, question):\n    return question\n\n\ndef check_citations(answer, allowed_ids):\n    return [], []\n",
+   "tests": [
+    {
+     "name": "never returns another tenant's document",
+     "code": "docs = [dict(id=\"d1\", tenant=\"A\", groups=set(), score=.5, text=\"\"), dict(id=\"d2\", tenant=\"B\", groups=set(), score=.9, text=\"\")]\nassert search(docs, dict(id=\"u\", tenant=\"A\", groups=set()), 5) == [\"d1\"]"
+    },
+    {
+     "name": "filters before cutting to k",
+     "code": "docs = [dict(id=f\"b{i}\", tenant=\"B\", groups=set(), score=.9, text=\"\") for i in range(10)] + [dict(id=\"a1\", tenant=\"A\", groups=set(), score=.1, text=\"\")]\ngot = search(docs, dict(id=\"u\", tenant=\"A\", groups=set()), 3)\nassert got == [\"a1\"], f\"filtering after the cut returns nothing for this user, got {got}\""
+    },
+    {
+     "name": "checks groups",
+     "code": "docs = [dict(id=\"pay\", tenant=\"A\", groups={\"hr\", \"finance\"}, score=.9, text=\"\"), dict(id=\"all\", tenant=\"A\", groups=set(), score=.5, text=\"\")]\nassert search(docs, dict(id=\"u\", tenant=\"A\", groups={\"eng\"}), 5) == [\"all\"]\nassert search(docs, dict(id=\"u\", tenant=\"A\", groups={\"eng\", \"hr\"}), 5) == [\"pay\", \"all\"]"
+    },
+    {
+     "name": "cache is shared only between users with equal access",
+     "code": "hr = dict(id=\"1\", tenant=\"A\", groups={\"hr\", \"eng\"}); hr2 = dict(id=\"2\", tenant=\"A\", groups={\"eng\", \"hr\"})\neng = dict(id=\"3\", tenant=\"A\", groups={\"eng\"}); other = dict(id=\"4\", tenant=\"B\", groups={\"hr\", \"eng\"})\nq = \"What is the notice period?\"\nassert cache_key(hr, q) == cache_key(hr2, \"  what is the  NOTICE period? \"), \"same access and same question should share\"\nassert len({cache_key(u, q) for u in (hr, eng, other)}) == 3, \"different access must never share a cached answer\"\nassert isinstance(hash(cache_key(hr, q)), int)"
+    },
+    {
+     "name": "checks citations",
+     "code": "got = check_citations(\"Up to 14 days [d3]. See also [d9] and [d3], [d1].\", {\"d1\", \"d3\"})\nassert got == ([\"d3\", \"d1\"], [\"d9\"]), f\"got {got}\"\nassert check_citations(\"No sources.\", {\"d1\"}) == ([], [])"
+    }
+   ],
+   "solution": "import re\n\n\ndef may_see(doc, user):\n    return doc[\"tenant\"] == user[\"tenant\"] and (not doc[\"groups\"] or bool(doc[\"groups\"] & user[\"groups\"]))\n\n\ndef search(docs, user, k):\n    visible = [d for d in docs if may_see(d, user)]\n    visible.sort(key=lambda d: (-d[\"score\"], d[\"id\"]))\n    return [d[\"id\"] for d in visible[:k]]\n\n\ndef cache_key(user, question):\n    return (user[\"tenant\"], tuple(sorted(user[\"groups\"])), \" \".join(question.lower().split()))\n\n\ndef check_citations(answer, allowed_ids):\n    cited = list(dict.fromkeys(re.findall(r\"\\[(d\\d+)\\]\", answer)))\n    return [c for c in cited if c in allowed_ids], [c for c in cited if c not in allowed_ids]\n",
+   "hints": [
+    "Write `may_see(doc, user)` first and use it before sorting and cutting.",
+    "Sets can't be part of a dict key. Use `tuple(sorted(groups))`.",
+    "`dict.fromkeys(items)` removes repeats and keeps the order."
+   ],
+   "followUp": {
+    "q": "Your vector index is approximate. What can go wrong when you filter inside the query?",
+    "a": "With a very selective filter the search may walk through mostly forbidden neighbours and return fewer than k results, or miss good ones. I'd measure recall for users with narrow access. Fixes are iterative scans, partitioning by tenant, or exact search when few documents are visible."
+   },
+   "order": 12,
+   "lesson": "/ai/s5-production/s5-security"
+  },
+  {
+   "id": "attention",
+   "week": 6,
+   "title": "Attention with a causal mask",
+   "minutes": 35,
+   "why": "Asked from memory at AI labs and model teams. Writing it once in plain Python makes the formula stick.",
+   "brief": "Matrices are lists of rows. Write:\n\n- `softmax(xs)`: must survive large numbers. Subtract the maximum first. `-inf` entries get probability 0.\n- `attention(Q, K, V, causal=False)`: returns `(output, weights)`.\n\nSteps: the score for query `i` and key `j` is their dot product divided by `sqrt(d)`, where `d` is the length of a key. If `causal`, set scores with `j > i` to `-inf`. Softmax each row to get the weights. Each output row is the weighted sum of the rows of `V`.",
+   "starter": "import math\n\n\ndef softmax(xs):\n    # your code here\n    return xs\n\n\ndef attention(Q, K, V, causal=False):\n    # your code here\n    return V, []\n",
+   "tests": [
+    {
+     "name": "softmax adds up to 1 and keeps the order",
+     "code": "p = softmax([1.0, 2.0, 3.0])\nassert abs(sum(p) - 1) < 1e-9 and p[0] < p[1] < p[2]\nassert abs(p[2] - 0.66524) < 1e-4, p"
+    },
+    {
+     "name": "softmax survives huge numbers and -inf",
+     "code": "p = softmax([1000.0, 1001.0])\nassert abs(p[1] - 0.73106) < 1e-4, p\np = softmax([0.0, float(\"-inf\")])\nassert p == [1.0, 0.0], p"
+    },
+    {
+     "name": "identical keys give an even mix",
+     "code": "out, w = attention([[1.0, 0.0]], [[1.0, 1.0], [1.0, 1.0]], [[0.0], [10.0]])\nassert abs(w[0][0] - 0.5) < 1e-9 and abs(out[0][0] - 5) < 1e-9, (out, w)"
+    },
+    {
+     "name": "scales by the square root of d",
+     "code": "_, w = attention([[2.0, 0.0, 0.0, 0.0]], [[2.0, 0, 0, 0], [0.0, 0, 0, 0]], [[1.0], [0.0]])\ne = math.exp(2)                       # score is 4 / sqrt(4) = 2\nassert abs(w[0][0] - e / (e + 1)) < 1e-9, w"
+    },
+    {
+     "name": "the causal mask hides the future",
+     "code": "X = [[1.0, 0.0], [0.0, 1.0], [1.0, 1.0]]\nout, w = attention(X, X, X, causal=True)\nassert w[0] == [1.0, 0.0, 0.0], f\"token 0 may only see itself, got {w[0]}\"\nassert w[1][2] == 0.0\nassert all(abs(sum(r) - 1) < 1e-9 for r in w), \"every row must still add up to 1\"\n_, open_w = attention(X, X, X)\nassert open_w[0][2] > 0, \"without the mask token 0 sees token 2\""
+    },
+    {
+     "name": "output has one row per query and the width of V",
+     "code": "out, w = attention([[1.0, 0.0]] * 2, [[1.0, 0.0]] * 3, [[1.0, 2.0, 3.0]] * 3)\nassert len(out) == 2 and len(out[0]) == 3 and len(w[0]) == 3"
+    }
+   ],
+   "solution": "import math\n\n\ndef softmax(xs):\n    m = max(xs)\n    exps = [math.exp(x - m) for x in xs]\n    total = sum(exps)\n    return [e / total for e in exps]\n\n\ndef attention(Q, K, V, causal=False):\n    d = len(K[0])\n    weights = []\n    for i, q in enumerate(Q):\n        scores = [sum(a * b for a, b in zip(q, k)) / math.sqrt(d) for k in K]\n        if causal:\n            scores = [s if j <= i else float(\"-inf\") for j, s in enumerate(scores)]\n        weights.append(softmax(scores))\n    output = [[sum(w * v[col] for w, v in zip(row, V)) for col in range(len(V[0]))] for row in weights]\n    return output, weights\n",
+   "hints": [
+    "`math.exp(float('-inf'))` is 0.0, so masked entries take care of themselves.",
+    "Work row by row: one query, its scores against all keys, mask, softmax.",
+    "Each output cell is the sum over keys of weight times that column of V."
+   ],
+   "followUp": {
+    "q": "How do you turn this into multi-head attention, and why bother?",
+    "a": "Project Q, K and V into h smaller spaces, run attention in each, join the results and project once more. Each head can follow a different relationship. The total work stays about the same, because each head works on vectors h times shorter."
+   },
+   "order": 13,
+   "lesson": "/ai/s6-depth/s6-transformer"
+  },
+  {
+   "id": "kv-cache",
+   "week": 6,
+   "title": "How many users fit on one GPU?",
+   "minutes": 20,
+   "why": "'Calculate the KV cache for a 70B model' is a common question for infrastructure-minded roles.",
+   "brief": "1 GiB is `2 ** 30` bytes.\n\n- `kv_bytes_per_token(layers, kv_heads, head_dim, bytes_per_value=2)`: two values (key and value) for each layer, head and dimension.\n- `kv_gib(tokens, ...)`: the cache for one sequence, in GiB.\n- `max_users(gpu_gib, params_billion, weight_bits, tokens, layers, kv_heads, head_dim, reserve=0.1)`: how many sequences of `tokens` length fit at once. Keep `reserve` of the GPU free, subtract the weights, and divide what is left by the cache per sequence. Return 0 if the weights don't fit.\n\nWeights take `params_billion * 1e9 * weight_bits / 8` bytes.",
+   "starter": "def kv_bytes_per_token(layers, kv_heads, head_dim, bytes_per_value=2):\n    return 0\n\n\ndef kv_gib(tokens, layers, kv_heads, head_dim, bytes_per_value=2):\n    return 0.0\n\n\ndef max_users(gpu_gib, params_billion, weight_bits, tokens, layers, kv_heads, head_dim, reserve=0.1):\n    return 0\n",
+   "tests": [
+    {
+     "name": "Llama 3 70B needs 320 KB per token",
+     "code": "assert kv_bytes_per_token(80, 8, 128) == 327_680"
+    },
+    {
+     "name": "an 8K chat needs 2.5 GiB",
+     "code": "assert abs(kv_gib(8192, 80, 8, 128) - 2.5) < 1e-9, kv_gib(8192, 80, 8, 128)"
+    },
+    {
+     "name": "8-bit cache halves it, and full multi-head attention needs eight times more",
+     "code": "assert kv_gib(8192, 80, 8, 128, bytes_per_value=1) == 1.25\nassert kv_bytes_per_token(80, 64, 128) == 8 * kv_bytes_per_token(80, 8, 128)"
+    },
+    {
+     "name": "counts users on one 80 GiB GPU with a 4-bit 70B model",
+     "code": "got = max_users(80, 70, 4, 8192, 80, 8, 128)\nassert got == 15, f\"72 GiB usable, 32.6 for weights, 39.4 left, 2.5 each: expected 15, got {got}\""
+    },
+    {
+     "name": "returns 0 when the weights don't fit",
+     "code": "assert max_users(80, 70, 16, 8192, 80, 8, 128) == 0"
+    },
+    {
+     "name": "longer context means fewer users",
+     "code": "a = max_users(24, 8, 4, 4096, 32, 8, 128); b = max_users(24, 8, 4, 32768, 32, 8, 128)\nassert a == 35 and b == 4, f\"got {a} and {b}\""
+    }
+   ],
+   "solution": "GIB = 2 ** 30\n\n\ndef kv_bytes_per_token(layers, kv_heads, head_dim, bytes_per_value=2):\n    return 2 * layers * kv_heads * head_dim * bytes_per_value\n\n\ndef kv_gib(tokens, layers, kv_heads, head_dim, bytes_per_value=2):\n    return tokens * kv_bytes_per_token(layers, kv_heads, head_dim, bytes_per_value) / GIB\n\n\ndef max_users(gpu_gib, params_billion, weight_bits, tokens, layers, kv_heads, head_dim, reserve=0.1):\n    weights_gib = params_billion * 1e9 * weight_bits / 8 / GIB\n    free = gpu_gib * (1 - reserve) - weights_gib\n    if free <= 0:\n        return 0\n    return int(free // kv_gib(tokens, layers, kv_heads, head_dim))\n",
+   "hints": [
+    "Per token: 2 × layers × kv_heads × head_dim × bytes.",
+    "Work in GiB all the way through and convert the weights once.",
+    "Use floor division. Fifteen and a half users is fifteen."
+   ],
+   "followUp": {
+    "q": "You can serve 15 users and need 60. What are your options, cheapest first?",
+    "a": "Shorten or cap the context, quantise the cache to 8 bits, share the cached system prompt between users, and make sure batching is continuous, since most users aren't generating at the same moment. After that, add GPUs or use a smaller model that passes the same evals."
+   },
+   "order": 14,
+   "lesson": "/ai/s6-depth/s6-inference"
+  }
+ ]
+}

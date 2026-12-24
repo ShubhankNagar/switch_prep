@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/@angular/service-worker/config/schema.json",
+  "index": "/index.csr.html",
+  "navigationRequestStrategy": "freshness",
+  "navigationUrls": ["/**", "!/**/*.*", "!/**/*__*", "!/**/*__*/**", "!/api/**", "!/actuator/**", "!/h2-console/**"],
+  "assetGroups": [
+    {
+      "name": "app",
+      "installMode": "prefetch",
+      "updateMode": "prefetch",
+      "resources": { "files": ["/index.csr.html", "/content/catalog.json", "/content/outline.json", "/content/plan.json", "/*.js", "/*.css", "/media/archivo-latin-wdth-normal*.woff2", "/favicon.svg", "/manifest.webmanifest", "!/config.js", "!/ngsw-worker.js"] }
+    },
+    {
+      "name": "content",
+      "installMode": "lazy",
+      "updateMode": "prefetch",
+      "resources": { "files": ["/content/*.json", "/media/**", "/icons/*", "/favicon.ico"] }
+    }
+  ],
+  "dataGroups": [
+    {
+      "name": "settings",
+      "urls": ["/config.js"],
+      "cacheConfig": { "strategy": "freshness", "maxSize": 1, "maxAge": "365d", "timeout": "3s" }
+    }
+  ]
+}

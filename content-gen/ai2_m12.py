@@ -103,7 +103,7 @@ Fast deterministic checks on every PR; expensive LLM-judged suites nightly or be
 ### Dealing with non-determinism
 
 - Run each case 3-5 times for flaky areas and report pass@k or average.
-- Use low temperature for evaluation of deterministic tasks.
+- Keep every setting fixed between runs (model, prompt version, effort or temperature).
 - Compare versions on the same cases, same parameters, and look at **diffs** (which cases flipped), not just aggregate numbers.
 
 ### Key takeaways
@@ -145,7 +145,7 @@ Many qualities can't be checked with code: is this answer faithful to the contex
 3. **Precise rubric with examples** of pass and fail, taken from your error analysis.
 4. **Reasoning before verdict** (critique first, then label) in structured output.
 5. **Give the judge what it needs**: question, context, reference, policy text.
-6. **Use a strong model** for judging, often stronger than the one being judged, at temperature 0.
+6. **Use a strong model** for judging, often stronger than the one being judged, with fixed settings.
 
 ```python
 from pydantic import BaseModel
@@ -398,7 +398,7 @@ If many requests share a long prefix (system prompt, tool definitions, a policy 
 
 ```python
 msg = client.messages.create(
-    model="claude-sonnet-4-5", max_tokens=500,
+    model="claude-sonnet-5-6", max_tokens=2000,
     system=[
         {"type": "text", "text": "You are ShopKart's support assistant."},
         {"type": "text", "text": LONG_POLICY_DOCUMENT,            # thousands of tokens, identical every call
@@ -657,8 +657,8 @@ Treat these as deployable config:
 # config/prompts.yaml
 answer_question:
   version: 7
-  model: claude-sonnet-4-5          # pinned id from provider docs
-  temperature: 0.2
+  model: claude-sonnet-5-6          # pinned id from provider docs
+  effort: medium
   template_file: prompts/answer_question_v7.j2
 ```
 

@@ -1,8 +1,4 @@
-import { Injectable, inject } from '@angular/core';
-import { ContentService } from './content.service';
-import { CatalogEntry } from './models';
-
-export type { CatalogEntry } from './models';
+import { Section } from './models';
 
 /**
  * Progress keys used across the app. Changing these orphans saved progress, so keep them stable.
@@ -21,17 +17,16 @@ export const keys = {
   aiLesson: (id: string) => `ai:${id}`,
   aiProject: (moduleId: string) => `ai:${moduleId}:project`,
   aiQuiz: (lessonId: string) => `ai-quiz:${lessonId}`,
+  lab: (id: string) => `lab:${id}`,
 };
 
-/**
- * Flat list of every trackable item, used for totals, the revision list and search. It comes from the small
- * catalog.json index, so these pages do not download all the content files.
- */
-@Injectable({ providedIn: 'root' })
-export class CatalogService {
-  private content = inject(ContentService);
+const SECTION_BY_PREFIX: [string, Section][] = [
+  ['dsa:', 'dsa'], ['sd:', 'sd'], ['note:', 'core'], ['qa:', 'core'], ['fr:', 'final'], ['aiplan:', 'aiplan'], ['ai:', 'ai'],
+  ['lab:', 'labs'], ['trap:', 'traps'], ['round:', 'rounds'], ['plan:', 'plan'],
+];
+/** The section an item is saved under, from its key. */
+export const sectionOfKey = (key: string): Section => SECTION_BY_PREFIX.find(([p]) => key.startsWith(p))?.[1] ?? 'core';
 
-  all(): Promise<CatalogEntry[]> {
-    return this.content.catalog();
-  }
-}
+const AI_TRACK_ITEM = /^(lab:|aiplan:|ai:s\d-|qa:aiq-|note:ai-engineer-interview:|trap:trap-ai-engineering-|round:ai-)/;
+/** Items that exist for the AI engineer track. They don't count against someone on the Java track. */
+export const isAiTrackItem = (key: string) => AI_TRACK_ITEM.test(key);

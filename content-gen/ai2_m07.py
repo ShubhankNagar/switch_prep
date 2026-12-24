@@ -34,15 +34,15 @@ resp = requests.post(
         "content-type": "application/json",
     },
     json={
-        "model": "claude-sonnet-4-5",          # use the current model id from the docs
-        "max_tokens": 300,
+        "model": "claude-sonnet-5-6",          # use the current model id from the docs
+        "max_tokens": 2000,                    # thinking tokens count too, so leave room
         "system": "You are a concise Java mentor.",
         "messages": [{"role": "user", "content": "Explain a HashMap in 2 sentences."}],
     },
     timeout=60,
 )
 data = resp.json()
-print(data["content"][0]["text"])
+print("".join(b["text"] for b in data["content"] if b["type"] == "text"))   # there may be thinking blocks too
 print(data["usage"])   # input_tokens / output_tokens -> this is what you pay for
 ```
 
@@ -59,16 +59,16 @@ from openai import OpenAI
 
 claude = Anthropic()            # reads ANTHROPIC_API_KEY from env
 msg = claude.messages.create(
-    model="claude-sonnet-4-5",
-    max_tokens=300,
+    model="claude-sonnet-5-6",
+    max_tokens=2000,
     system="You are a concise Java mentor.",
     messages=[{"role": "user", "content": "What is dependency injection?"}],
 )
-print(msg.content[0].text)
+print("".join(b.text for b in msg.content if b.type == "text"))
 
 oai = OpenAI()                  # reads OPENAI_API_KEY
 r = oai.responses.create(
-    model="gpt-4.1-mini",       # pick a current model from the docs
+    model="gpt-6-luna",       # pick a current model from the docs
     instructions="You are a concise Java mentor.",
     input="What is dependency injection?",
 )
@@ -83,11 +83,10 @@ Notice the differences: Anthropic puts the system prompt in a top-level `system`
 history = []
 def chat(user_text):
     history.append({"role": "user", "content": user_text})
-    msg = claude.messages.create(model="claude-sonnet-4-5", max_tokens=500,
+    msg = claude.messages.create(model="claude-sonnet-5-6", max_tokens=2000,
                                  messages=history)
-    reply = msg.content[0].text
-    history.append({"role": "assistant", "content": reply})
-    return reply
+    history.append({"role": "assistant", "content": msg.content})   # send all blocks back unchanged
+    return "".join(b.text for b in msg.content if b.type == "text")
 
 chat("My name is Raj and I write Spring Boot.")
 print(chat("What's my name and what do I write?"))  # works because we resent history
@@ -159,7 +158,7 @@ print(len(ids), ids[:5], [enc.decode([i]) for i in ids])
 # Anthropic exposes a count endpoint because its tokenizer isn't public
 from anthropic import Anthropic
 c = Anthropic()
-n = c.messages.count_tokens(model="claude-sonnet-4-5",
+n = c.messages.count_tokens(model="claude-sonnet-5-6",
         messages=[{"role": "user", "content": text}])
 print(n.input_tokens)
 ```
@@ -285,7 +284,7 @@ def top_p_filter(probs, p=0.9):
     return out / out.sum()
 ```
 
-Guidance from providers: **adjust temperature OR top_p, not both.** Some newer reasoning models ignore or fix these parameters; check the model's docs.
+Guidance from providers: **adjust temperature OR top_p, not both.** **Many current frontier models no longer accept them:** recent Claude models return a 400 error if you send `temperature` or `top_p`, and offer an *effort* setting instead. Open models you run yourself still use all of these, and interviewers still ask how they work.
 
 ### Other knobs
 
@@ -305,9 +304,10 @@ If the provider exposes log probabilities, you can turn a classifier prompt into
 ```python
 from openai import OpenAI
 import math
-client = OpenAI()
+# an open model on your own vLLM server; many hosted models don't return logprobs
+client = OpenAI(base_url="http://localhost:8000/v1", api_key="local")
 r = client.chat.completions.create(
-    model="gpt-4.1-mini",
+    model="Qwen/Qwen2.5-7B-Instruct",
     messages=[{"role": "user", "content":
         "Is this review positive? Answer only Yes or No.\nReview: The battery died in a day."}],
     max_tokens=1, logprobs=True, top_logprobs=3, temperature=0)
@@ -319,10 +319,10 @@ for alt in r.choices[0].logprobs.content[0].top_logprobs:
 
 For reasoning tasks you can sample several answers at moderate temperature and take the majority vote. It costs N times more but measurably improves accuracy on maths/logic tasks. Reasoning ("thinking") models do something similar internally, which is why they are slower and pricier.
 
-### Practical defaults
+### Practical defaults, where the model accepts them
 
 - Deterministic tasks (JSON extraction, routing, code fixes): temperature 0 to 0.2.
-- Conversational assistant: provider default (often 1.0 for Claude, 1.0 for OpenAI) or 0.7.
+- Conversational assistant: the default, or 0.7.
 - Creative generation: 0.8 to 1.0, maybe top_p 0.95.
 - Evals: keep parameters fixed and record them with results, or comparisons are meaningless.
 
@@ -332,11 +332,11 @@ For reasoning tasks you can sample several answers at moderate temperature and t
 - Determinism is best-effort; design for variation and test with multiple runs.
 """, r"""
 1. Run the `softmax_t` demo and plot the four distributions with matplotlib.
-2. Ask a model the same prompt ("Give a name for a Spring Boot library that does caching") 10 times at T=0, 0.7 and 1.2. Count unique answers at each temperature.
+2. Ask a model the same prompt ("Give a name for a Spring Boot library that does caching") 10 times at T=0, 0.7 and 1.2 on an open model (Ollama is easiest). Count unique answers at each temperature.
 3. Build a sentiment classifier using `max_tokens=1` and logprobs (if your provider supports it) and output a probability for "Yes".
 4. Implement self-consistency: ask a tricky arithmetic word problem 5 times at T=0.8, parse the final number and majority-vote.
 """, [
-Q("Which temperature is best for extracting fields from an invoice into JSON?", ["1.5", "1.0", "0 to 0.2", "Temperature doesn't matter"], 2, "Extraction has one correct answer; low temperature reduces random variation."),
+Q("If the model accepts a temperature, which is best for extracting fields from an invoice into JSON?", ["1.5", "1.0", "0 to 0.2", "Temperature doesn't matter"], 2, "Extraction has one correct answer; low temperature reduces random variation."),
 Q("What does top_p = 0.9 do?", ["Keeps the 90 most likely tokens", "Samples from the smallest set of tokens whose cumulative probability reaches 0.9", "Sets temperature to 0.9", "Rejects outputs below 90% confidence"], 1, "Nucleus sampling adapts the candidate set to the model's confidence."),
 Q("Why might temperature 0 still give different outputs across calls?", ["It's a bug in your code", "GPU batching and floating-point effects make hosted inference not bit-deterministic", "Temperature 0 is random by definition", "The tokenizer changes"], 1, "Greedy decoding is only approximately deterministic in practice."),
 ], [
@@ -412,8 +412,8 @@ One giant prompt doing five things is fragile. Chain smaller prompts, each with 
 
 ```python
 def answer_ticket(ticket):
-    category = llm(f"Classify into BILLING/DELIVERY/RETURNS/OTHER:\n{ticket}", temperature=0)
-    facts = llm(f"Extract order id, dates and amounts as JSON:\n{ticket}", temperature=0)
+    category = llm(f"Classify into BILLING/DELIVERY/RETURNS/OTHER:\n{ticket}")
+    facts = llm(f"Extract order id, dates and amounts as JSON:\n{ticket}")
     return llm(f"Write a reply for a {category} ticket using these facts {facts}.\nTicket: {ticket}")
 ```
 
@@ -512,7 +512,7 @@ print(Invoice.model_json_schema())   # JSON Schema you can send to the API
 from openai import OpenAI
 client = OpenAI()
 resp = client.responses.parse(
-    model="gpt-4.1-mini",
+    model="gpt-6-luna",
     input=[{"role": "system", "content": "Extract invoice fields."},
            {"role": "user", "content": invoice_text}],
     text_format=Invoice,
@@ -521,22 +521,21 @@ inv: Invoice = resp.output_parsed
 print(inv.total_amount, inv.currency)
 ```
 
-### Anthropic: tools as a schema (works everywhere)
+### Anthropic: structured outputs
 
-A portable trick: define a "tool" whose input schema is your data shape and force the model to call it. The tool arguments *are* your structured output. (Anthropic also offers native structured outputs on newer models; check the docs.)
+The same idea with one helper. Check the stop reason first: a refused or cut-off answer has no valid object. (Older code forces a "tool" whose input schema is the data shape. You'll still see that trick, but current Claude models reject a forced tool.)
 
 ```python
 from anthropic import Anthropic
 client = Anthropic()
-msg = client.messages.create(
-    model="claude-sonnet-4-5", max_tokens=1024,
-    tools=[{"name": "record_invoice", "description": "Record extracted invoice data",
-            "input_schema": Invoice.model_json_schema()}],
-    tool_choice={"type": "tool", "name": "record_invoice"},
+msg = client.messages.parse(
+    model="claude-sonnet-5-6", max_tokens=4000,
+    output_format=Invoice,
     messages=[{"role": "user", "content": f"Extract the invoice:\n<doc>{invoice_text}</doc>"}],
 )
-block = next(b for b in msg.content if b.type == "tool_use")
-inv = Invoice.model_validate(block.input)    # validation errors raise here
+if msg.stop_reason != "end_turn":
+    raise RuntimeError(f"no usable answer: {msg.stop_reason}")
+inv: Invoice = msg.parsed_output
 ```
 
 ### The Instructor pattern: validate and retry
@@ -612,7 +611,7 @@ from anthropic import Anthropic
 client = Anthropic()
 
 with client.messages.stream(
-    model="claude-sonnet-4-5", max_tokens=600,
+    model="claude-sonnet-5-6", max_tokens=4000,
     messages=[{"role": "user", "content": "Explain Kafka consumer groups to a Java dev."}],
 ) as stream:
     for text in stream.text_stream:
@@ -624,7 +623,7 @@ print("\n", final.usage)
 ```python
 from openai import OpenAI
 client = OpenAI()
-stream = client.responses.create(model="gpt-4.1-mini",
+stream = client.responses.create(model="gpt-6-luna",
                                  input="Explain Kafka consumer groups.", stream=True)
 for event in stream:
     if event.type == "response.output_text.delta":
@@ -649,7 +648,7 @@ client = AsyncAnthropic()
 async def chat(q: str):
     async def gen():
         async with client.messages.stream(
-            model="claude-sonnet-4-5", max_tokens=800,
+            model="claude-sonnet-5-6", max_tokens=4000,
             messages=[{"role": "user", "content": q}]) as s:
             async for text in s.text_stream:
                 yield f"data: {text}\n\n"         # SSE frame
@@ -686,9 +685,9 @@ LLM calls are I/O-bound and slow, so use `asyncio` to run many concurrently (lik
 ```python
 import asyncio
 async def summarise(doc):
-    m = await client.messages.create(model="claude-sonnet-4-5", max_tokens=200,
+    m = await client.messages.create(model="claude-sonnet-5-6", max_tokens=2000,
         messages=[{"role": "user", "content": f"Summarise:\n{doc}"}])
-    return m.content[0].text
+    return "".join(b.text for b in m.content if b.type == "text")
 
 async def main(docs):
     sem = asyncio.Semaphore(5)                  # respect rate limits
@@ -759,7 +758,7 @@ REGISTRY = {"get_order_status": get_order_status}
 def run(user_text):
     messages = [{"role": "user", "content": user_text}]
     for _ in range(5):                                 # safety cap on iterations
-        resp = client.messages.create(model="claude-sonnet-4-5", max_tokens=1024,
+        resp = client.messages.create(model="claude-sonnet-5-6", max_tokens=4000,
                                       tools=TOOLS, messages=messages)
         messages.append({"role": "assistant", "content": resp.content})
         if resp.stop_reason != "tool_use":
@@ -794,8 +793,10 @@ The model chooses tools by reading names and descriptions, so they are **prompts
 
 - `auto` (default): model decides.
 - `any` / `required`: must call some tool.
-- Specific tool: force one (used for structured output, previous lesson).
+- Specific tool: force one.
 - `none`: disable tools for this turn.
+
+Some current models accept only `auto` and `none`. There, say in the prompt when the tool must be used.
 
 Models can also request **parallel tool calls** in one turn (e.g. weather for three cities). Execute them concurrently and return all results together.
 
@@ -846,7 +847,7 @@ MODULE = M(
     ("Smart Support Ticket Assistant", r"""
 Build a CLI + FastAPI service that takes a raw customer email and:
 
-1. **Classifies** it (BILLING / DELIVERY / RETURNS / OTHER) with a low-temperature prompt.
+1. **Classifies** it (BILLING / DELIVERY / RETURNS / OTHER) with structured output.
 2. **Extracts** structured fields (order id, amounts, dates, sentiment) into a Pydantic model using structured outputs, with a validation + self-correction loop.
 3. **Uses tools** (`get_order_status`, `create_return_request` with human confirmation) against a small SQLite "orders" database.
 4. **Streams** the drafted reply to a simple web page over SSE.

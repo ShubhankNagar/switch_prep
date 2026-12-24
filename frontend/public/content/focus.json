@@ -3428,6 +3428,480 @@
      ]
     }
    ]
+  },
+  {
+   "id": "tier-ai",
+   "title": "AI engineer",
+   "description": "The short list for AI engineer interviews. The 8-week sprint covers all of it, in order.",
+   "groups": [
+    {
+     "id": "ai-ideas",
+     "title": "The ideas behind most questions",
+     "description": "Short lessons. If you can explain these fourteen aloud, you can hold a depth round.",
+     "items": [
+      {
+       "key": "ai:s1-llm",
+       "title": "How a model writes",
+       "link": "/ai/s1-models/s1-llm",
+       "kind": "25 min",
+       "why": "A language model does one thing: given some text, it scores every possible next token."
+      },
+      {
+       "key": "ai:s1-structured",
+       "title": "Structured output",
+       "link": "/ai/s1-models/s1-structured",
+       "kind": "20 min",
+       "why": "If code will read the answer, make the model fill in a schema."
+      },
+      {
+       "key": "ai:s2-hybrid",
+       "title": "Hybrid search and reranking",
+       "link": "/ai/s2-retrieval/s2-hybrid",
+       "kind": "25 min",
+       "why": "Cast a wide net with two cheap searches, merge them, then let a slower and smarter model pick the best few."
+      },
+      {
+       "key": "ai:s2-ragqa",
+       "title": "Debugging and measuring RAG",
+       "link": "/ai/s2-retrieval/s2-ragqa",
+       "kind": "30 min",
+       "why": "A wrong RAG answer has one of a few causes."
+      },
+      {
+       "key": "ai:s3-errors",
+       "title": "Error analysis",
+       "link": "/ai/s3-evals/s3-errors",
+       "kind": "25 min",
+       "why": "Read real outputs and name what went wrong."
+      },
+      {
+       "key": "ai:s3-judge",
+       "title": "Golden sets and LLM judges",
+       "link": "/ai/s3-evals/s3-judge",
+       "kind": "30 min",
+       "why": "Use code to check what code can check, a model to judge the rest, and people to check the model."
+      },
+      {
+       "key": "ai:s3-stats",
+       "title": "Is it really better?",
+       "link": "/ai/s3-evals/s3-stats",
+       "kind": "20 min",
+       "why": "82 out of 100 against 78 out of 100 is probably noise."
+      },
+      {
+       "key": "ai:s4-agentloop",
+       "title": "Agents, and when not to build one",
+       "link": "/ai/s4-agents/s4-agentloop",
+       "kind": "30 min",
+       "why": "An agent is a loop: the model picks a tool, your code runs it, the result goes back, and it repeats until the job is done."
+      },
+      {
+       "key": "ai:s4-tools",
+       "title": "Tool design and MCP",
+       "link": "/ai/s4-agents/s4-tools",
+       "kind": "30 min",
+       "why": "A tool is a user interface for a model."
+      },
+      {
+       "key": "ai:s5-observability",
+       "title": "Seeing what your AI system does",
+       "link": "/ai/s5-production/s5-observability",
+       "kind": "20 min",
+       "why": "You can't step through a model with a debugger."
+      },
+      {
+       "key": "ai:s5-security",
+       "title": "Prompt injection and permissions",
+       "link": "/ai/s5-production/s5-security",
+       "kind": "30 min",
+       "why": "The model can't reliably tell instructions from data."
+      },
+      {
+       "key": "ai:s6-inference",
+       "title": "Inference: speed, memory and the KV cache",
+       "link": "/ai/s6-depth/s6-inference",
+       "kind": "30 min",
+       "why": "Reading the prompt is fast and parallel."
+      },
+      {
+       "key": "ai:s7-design",
+       "title": "The AI system design round",
+       "link": "/ai/s7-design/s7-design",
+       "kind": "35 min",
+       "why": "It is a system design round plus one extra question: how will you know it works?"
+      },
+      {
+       "key": "ai:s7-story",
+       "title": "Turning projects into proof",
+       "link": "/ai/s7-design/s7-story",
+       "kind": "30 min",
+       "why": "Two finished projects with measured results beat ten tutorials."
+      }
+     ]
+    },
+    {
+     "id": "ai-qa",
+     "title": "Questions that keep coming back",
+     "description": "Answer aloud before you open them. Two minutes each.",
+     "items": [
+      {
+       "key": "qa:aiq-001",
+       "title": "What happens between sending a prompt and seeing the answer?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-001",
+       "kind": "Basic"
+      },
+      {
+       "key": "qa:aiq-002",
+       "title": "Your prompt says 'return only JSON' and temperature is 0, yet json.loads crashes about once in 500 calls. Why, and what do you do?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-002",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-004",
+       "title": "You put 60 documents in the context and the model misses a fact in document 31. It fits in the window. What's going on?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-004",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-009",
+       "title": "When do you use RAG, when long context, and when fine-tuning?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-009",
+       "kind": "Basic"
+      },
+      {
+       "key": "qa:aiq-010",
+       "title": "Your RAG bot gives a wrong answer, although the right document exists. Walk me through your debugging.",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-010",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-012",
+       "title": "Users search for part number KX-2207B and get similar-looking parts. Vector search is working as designed. Explain, and fix it.",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-012",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-013",
+       "title": "What does a reranker add, and what does it cost?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-013",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-015",
+       "title": "'How many contracts expire this quarter?' fails in your RAG system. What do you tell the product owner?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-015",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-020",
+       "title": "How do you know your AI feature works?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-020",
+       "kind": "Basic"
+      },
+      {
+       "key": "qa:aiq-021",
+       "title": "You have no users and no labelled data. How do you start evaluating?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-021",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-022",
+       "title": "Your LLM judge agrees with human labels 91% of the time. Is it good enough?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-022",
+       "kind": "Advanced"
+      },
+      {
+       "key": "qa:aiq-025",
+       "title": "Version B scores 83% and A scores 80% on 100 cases. Do you ship B?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-025",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-029",
+       "title": "What's the difference between a workflow and an agent, and how do you choose?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-029",
+       "kind": "Basic"
+      },
+      {
+       "key": "qa:aiq-030",
+       "title": "Each step of your agent is 95% reliable, yet most long tasks fail. Why, and what do you do?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-030",
+       "kind": "Advanced"
+      },
+      {
+       "key": "qa:aiq-031",
+       "title": "Your agent often picks the wrong tool. How do you fix it?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-031",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-032",
+       "title": "What is MCP, and how is it different from function calling?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-032",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-033",
+       "title": "How do you stop an agent from looping forever or burning money?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-033",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-037",
+       "title": "How do you evaluate an agent that can take many valid paths?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-037",
+       "kind": "Advanced"
+      },
+      {
+       "key": "qa:aiq-038",
+       "title": "How do you defend against prompt injection?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-038",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-039",
+       "title": "Your RAG product serves 200 companies. How do you make sure none sees another's data?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-039",
+       "kind": "Advanced"
+      },
+      {
+       "key": "qa:aiq-041",
+       "title": "Your LLM bill is $40,000 a month and must be halved. What's your plan?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-041",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-045",
+       "title": "How do you release a prompt change safely?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-045",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-047",
+       "title": "Explain self-attention to a backend engineer.",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-047",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-055",
+       "title": "Why do language models hallucinate, and what actually reduces it?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-055",
+       "kind": "Intermediate"
+      },
+      {
+       "key": "qa:aiq-056",
+       "title": "Design a question-answering assistant over internal documents for 20,000 employees.",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-056",
+       "kind": "Advanced"
+      },
+      {
+       "key": "qa:aiq-057",
+       "title": "Design a customer support assistant that must never leak personal data.",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-057",
+       "kind": "Advanced"
+      },
+      {
+       "key": "qa:aiq-061",
+       "title": "You inherit a RAG system that users rate 2.8 out of 5. What do you do in the first two weeks?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-061",
+       "kind": "Advanced"
+      },
+      {
+       "key": "qa:aiq-063",
+       "title": "Walk me through your most important AI project.",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-063",
+       "kind": "Basic"
+      },
+      {
+       "key": "qa:aiq-065",
+       "title": "Why are you moving from Java backend into AI engineering?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-065",
+       "kind": "Basic"
+      },
+      {
+       "key": "qa:aiq-067",
+       "title": "How do you estimate an AI project when you don't know if it will work?",
+       "link": "/core/ai-engineer-interview?view=qa&qa=aiq-067",
+       "kind": "Intermediate"
+      }
+     ]
+    },
+    {
+     "id": "ai-labs",
+     "title": "Code you may be asked to write",
+     "description": "From a blank page, in under 20 minutes each.",
+     "items": [
+      {
+       "key": "lab:retry-backoff",
+       "title": "Retry with backoff and jitter",
+       "link": "/labs/retry-backoff",
+       "kind": "Lab",
+       "why": "The most common AI-flavoured coding question."
+      },
+      {
+       "key": "lab:chunker",
+       "title": "Chunk text with overlap",
+       "link": "/labs/chunker",
+       "kind": "Lab",
+       "why": "A favourite live-coding task."
+      },
+      {
+       "key": "lab:rrf-fusion",
+       "title": "Fuse two rankings with RRF",
+       "link": "/labs/rrf-fusion",
+       "kind": "Lab",
+       "why": "Hybrid search is on most RAG checklists."
+      },
+      {
+       "key": "lab:is-it-better",
+       "title": "Is version B really better?",
+       "link": "/labs/is-it-better",
+       "kind": "Lab",
+       "why": "Saying '83% beats 80%' without this is the quickest way to lose an eval-minded interviewer."
+      },
+      {
+       "key": "lab:agent-loop",
+       "title": "Build an agent loop",
+       "link": "/labs/agent-loop",
+       "kind": "Lab",
+       "why": "Frameworks hide this."
+      },
+      {
+       "key": "lab:attention",
+       "title": "Attention with a causal mask",
+       "link": "/labs/attention",
+       "kind": "Lab",
+       "why": "Asked from memory at AI labs and model teams."
+      }
+     ]
+    },
+    {
+     "id": "ai-traps",
+     "title": "Traps in AI interviews",
+     "description": "Common beliefs that sound right and cost points.",
+     "items": [
+      {
+       "key": "trap:trap-ai-engineering-temperature-zero",
+       "title": "Temperature 0 and the test that fails on Tuesday",
+       "link": "/traps/trap-ai-engineering-temperature-zero",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-valid-json-wrong-answer",
+       "title": "The schema passed, so the data must be right",
+       "link": "/traps/trap-ai-engineering-valid-json-wrong-answer",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-accuracy-of-judge",
+       "title": "The judge that agrees 90% of the time",
+       "link": "/traps/trap-ai-engineering-accuracy-of-judge",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-bigger-context",
+       "title": "Just use the million-token window",
+       "link": "/traps/trap-ai-engineering-bigger-context",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-change-model-first",
+       "title": "The answer is wrong, so upgrade the model",
+       "link": "/traps/trap-ai-engineering-change-model-first",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-filter-after-generation",
+       "title": "Hiding forbidden documents from the answer",
+       "link": "/traps/trap-ai-engineering-filter-after-generation",
+       "kind": "ai-engineering",
+       "why": "Common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-agent-by-default",
+       "title": "Design an agent to process invoices",
+       "link": "/traps/trap-ai-engineering-agent-by-default",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-fine-tune-for-facts",
+       "title": "Fine-tune it on our documents",
+       "link": "/traps/trap-ai-engineering-fine-tune-for-facts",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-average-hides-regression",
+       "title": "The new prompt scores higher, ship it",
+       "link": "/traps/trap-ai-engineering-average-hides-regression",
+       "kind": "ai-engineering",
+       "why": "Common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-retry-everything",
+       "title": "Retry until it works",
+       "link": "/traps/trap-ai-engineering-retry-everything",
+       "kind": "ai-engineering",
+       "why": "Very common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-cosine-threshold",
+       "title": "The 0.8 similarity threshold",
+       "link": "/traps/trap-ai-engineering-cosine-threshold",
+       "kind": "ai-engineering",
+       "why": "Common. Most candidates answer this wrong."
+      },
+      {
+       "key": "trap:trap-ai-engineering-eval-set-leak",
+       "title": "95% on the eval set, 70% in production",
+       "link": "/traps/trap-ai-engineering-eval-set-leak",
+       "kind": "ai-engineering",
+       "why": "Common. Most candidates answer this wrong."
+      }
+     ]
+    },
+    {
+     "id": "ai-rounds",
+     "title": "How AI rounds are scored",
+     "description": "Read the rubric first, then practise what earns points.",
+     "items": [
+      {
+       "key": "round:ai-python-coding",
+       "title": "🐍 AI coding round (Python)",
+       "link": "/rounds/ai-python-coding",
+       "kind": "Round",
+       "why": "Almost every loop · Gate: a weak round usually ends the loop"
+      },
+      {
+       "key": "round:ai-depth",
+       "title": "🧠 LLM, RAG and agents depth round",
+       "link": "/rounds/ai-depth",
+       "kind": "Round",
+       "why": "Almost every loop · High: sets your level"
+      },
+      {
+       "key": "round:ai-system-design",
+       "title": "📐 AI system design round",
+       "link": "/rounds/ai-system-design",
+       "kind": "Round",
+       "why": "Most product companies · High: often decides level and pay"
+      },
+      {
+       "key": "round:ai-take-home",
+       "title": "📦 Take-home or project deep-dive",
+       "link": "/rounds/ai-take-home",
+       "kind": "Round",
+       "why": "Most product companies · High: the best place to stand out"
+      }
+     ]
+    }
+   ]
   }
  ]
 }

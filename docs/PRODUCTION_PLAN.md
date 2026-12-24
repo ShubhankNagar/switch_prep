@@ -190,7 +190,7 @@ This gives you value 1, the **Google client ID**.
 
 - [ ] **3.5 Add the site's details.** In the left menu click **Branding** and fill in:
       - Application home page: `https://shubhanknagar.github.io/switch_prep/`
-      - Application privacy policy link: `https://shubhanknagar.github.io/switch_prep/privacy.html`
+      - Application privacy policy link: `https://shubhanknagar.github.io/switch_prep/privacy/`
       - Authorised domains, **Add domain**: `shubhanknagar.github.io`
       - **Do not upload a logo.** With a logo, Google wants to review the app first, which takes days. Without
         one, no review is needed.
@@ -214,7 +214,7 @@ This gives you value 1, the **Google client ID**.
       - If you skip this, only people you list by hand can sign in, and they are signed out every week.
 
 - [ ] **3.9 Read the privacy page.** Open
-      <https://shubhanknagar.github.io/switch_prep/privacy.html>. It tells visitors what the site stores about
+      <https://shubhanknagar.github.io/switch_prep/privacy/>. It tells visitors what the site stores about
       them, in your and your partner's names. If anything in it is wrong for you, tell Claude what to change
       before going further.
 
@@ -434,6 +434,7 @@ characters of notes in total, 2,000 quiz attempts.
 
 **Housekeeping still open**
 
+- [ ] Tell Google about the site: [DEPLOYMENT.md](DEPLOYMENT.md), "Being found by search engines".
 - [ ] The old MySQL password that used to be in `application.yml` is still visible in the repo's
       history. Change that password anywhere it is really used.
 - [ ] Add a LICENSE file to the repo, so others know what they may do with the code.

@@ -4,7 +4,7 @@ WORKDIR /web
 COPY frontend/package*.json ./
 RUN npm ci
 COPY frontend/ ./
-RUN npx ng build
+RUN npm run build
 
 FROM maven:3.9-eclipse-temurin-21 AS api
 WORKDIR /api

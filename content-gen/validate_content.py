@@ -6,6 +6,8 @@ Run: python3 content-gen/validate_content.py
 """
 import json, pathlib, sys
 
+from content_files import AI_COURSE_FILES, ROUND_FILES, SUBJECT_FILES, TRAP_FILES
+
 C = pathlib.Path(__file__).resolve().parent.parent / "frontend/public/content"
 errors, counts = [], {}
 
@@ -79,7 +81,7 @@ unique([i for g in sd_ids.values() for i in g], "sd (all groups)")
 
 # Core subjects
 subjects = []
-for f in ("core-backend.json", "core-cs.json", "core-senior-1.json", "core-senior-2.json"):
+for f in SUBJECT_FILES:
     d = load(f)
     if d: subjects += d["subjects"]
 unique([s["id"] for s in subjects], "subjects")
@@ -113,7 +115,7 @@ counts["final theory"] = sum(len(d["theory"]) for d in days)
 
 # AI course
 mods = []
-for f in ("ai-course-1.json", "ai-course-2.json"):
+for f in AI_COURSE_FILES:
     d = load(f)
     if d: mods += d["modules"]
 unique([m["id"] for m in mods], "ai modules")
@@ -129,9 +131,9 @@ counts["ai lessons"] = sum(len(m["lessons"]) for m in mods)
 
 # Traps
 TRAP_AREAS = {"java", "concurrency", "spring", "jpa-hibernate", "sql", "dsa", "system-design", "distributed-systems",
-              "api-design", "angular-js", "os-networking", "behavioral"}
+              "api-design", "angular-js", "os-networking", "behavioral", "ai-engineering"}
 traps = []
-for f in ("traps-1.json", "traps-2.json"):
+for f in TRAP_FILES:
     d = load(f)
     if d: traps += d["traps"]
 unique([t["id"] for t in traps], "traps")
@@ -151,7 +153,7 @@ counts["traps"] = len(traps)
 
 # Interview rounds
 rounds_file = load("rounds.json")
-rounds = (rounds_file or {}).get("rounds", [])
+rounds = [r for f in ROUND_FILES for r in (load(f) or {}).get("rounds", [])]
 unique([r["id"] for r in rounds], "rounds")
 for r in rounds:
     need(r, ["id", "order", "title", "icon", "summary", "format", "whatTheyTest", "rubric", "howToAce", "walkthrough",
@@ -160,17 +162,38 @@ if rounds_file and not rounds_file.get("trends"):
     errors.append("rounds.json: missing 'trends'")
 counts["interview rounds"] = len(rounds)
 
+# Python labs. ai3_build.py also runs every solution against its tests.
+labs = (load("ai-labs.json") or {}).get("labs", [])
+unique([l["id"] for l in labs], "labs")
+for l in labs:
+    need(l, ["id", "week", "title", "minutes", "why", "brief", "starter", "tests", "solution", "hints", "followUp", "lesson"], f"labs/{l.get('id')}")
+counts["python labs"] = len(labs)
+
 # ---------- links and keys ----------
 dsa_index = {p["id"]: {q["id"] for q in p["problems"]} for p in dsa}
 subject_ids = {s["id"] for s in subjects}
 ai_index = {m["id"]: {l["id"] for l in m["lessons"]} for m in mods}
 trap_ids = {t["id"] for t in traps}
 round_ids = {r["id"] for r in rounds}
+lab_ids = {l["id"] for l in labs}
+guide = load("guide.json")
+guide_ids = {s["id"] for s in (guide or {}).get("sections", [])}
+# Real progress keys, in the same format as catalog.service.ts keys.*
+valid_keys = {f"dsa:{q}" for qs in dsa_index.values() for q in qs}
+valid_keys |= {f"sd:{i}" for g in sd_ids.values() for i in g}
+valid_keys |= {f"note:{s['id']}:{n['id']}" for s in subjects for n in s["notes"]}
+valid_keys |= {f"qa:{q.get('id') or q['q']}" for s in subjects for q in s["qa"]}
+valid_keys |= {f"trap:{i}" for i in trap_ids} | {f"round:{i}" for i in round_ids} | {f"lab:{i}" for i in lab_ids}
+valid_keys |= {f"ai:{l}" for ls in ai_index.values() for l in ls} | {f"ai:{m}:project" for m in ai_index}
+
 STATIC = {"/guide", "/revision", "/system-design", "/final-round", "/plan", "/dsa", "/core", "/ai", "/traps", "/rounds",
-          "/habits", "/focus", "/account", "/"}
+          "/habits", "/focus", "/account", "/mock", "/labs", "/ai-sprint", "/ai-career", "/"}
 
 def link_ok(link):
-    path = link.split("?")[0]
+    path, _, query = link.partition("?")
+    params = dict(p.split("=", 1) for p in query.split("&") if "=" in p)
+    if "section" in params and params["section"] not in guide_ids or "qa" in params and f"qa:{params['qa']}" not in valid_keys:
+        return False
     if path in STATIC:
         return True
     parts = path.strip("/").split("/")
@@ -188,6 +211,8 @@ def link_ok(link):
         return len(parts) == 2 and parts[1] in trap_ids
     if parts[0] == "rounds":
         return len(parts) == 2 and parts[1] in round_ids
+    if parts[0] == "labs":
+        return len(parts) == 2 and parts[1] in lab_ids
     return False
 
 for r in rounds:
@@ -207,12 +232,7 @@ if plan:
                 errors.append(f"plan day {d['day']}: broken link {t['link']}")
     counts["plan tasks"] = sum(len(d["tasks"]) for d in plan["days"])
 
-# Focus list: keys must be real progress keys (same format as catalog.service.ts keys.*)
-valid_keys = {f"dsa:{q}" for qs in dsa_index.values() for q in qs}
-valid_keys |= {f"sd:{i}" for g in sd_ids.values() for i in g}
-valid_keys |= {f"note:{s['id']}:{n['id']}" for s in subjects for n in s["notes"]}
-valid_keys |= {f"qa:{q.get('id') or q['q']}" for s in subjects for q in s["qa"]}
-valid_keys |= {f"trap:{i}" for i in trap_ids} | {f"round:{i}" for i in round_ids}
+# Focus list
 focus = load("focus.json")
 if focus:
     n = 0
@@ -227,7 +247,29 @@ if focus:
                     errors.append(f"focus/{g['id']}: broken link {it.get('link')}")
     counts["focus items"] = n
 
-guide = load("guide.json")
+# AI sprint: every task ticks a real item, or a key of its own ("aiplan:...") when it has no page
+sprint = load("ai-sprint.json")
+if sprint:
+    if [d["day"] for d in sprint["days"]] != list(range(1, 57)):
+        errors.append("ai-sprint: expected days 1-56 in order")
+    unique([t["key"] for d in sprint["days"] for t in d["tasks"]], "ai-sprint keys")
+    for d in sprint["days"]:
+        for t in d["tasks"]:
+            w = f"ai-sprint day {d['day']}/{t.get('id')}"
+            need(t, ["id", "key", "type", "title", "minutes"], w)
+            if t["key"] != f"aiplan:d{d['day']}:{t['id']}" and t["key"] not in valid_keys:
+                errors.append(f"{w}: unknown key {t['key']}")
+            if t.get("link") and not link_ok(t["link"]):
+                errors.append(f"{w}: broken link {t['link']}")
+    counts["sprint tasks"] = sum(len(d["tasks"]) for d in sprint["days"])
+career = load("ai-career.json")
+if career:
+    need(career, ["updated", "caveat", "headlines", "skills", "payIndia", "payUs", "roles", "projects", "mistakes", "jobs", "sources"], "ai-career")
+    source_ids = {s["id"] for s in career["sources"]}
+    for used in [h["src"] for h in career["headlines"]] + [career["payIndia"]["src"], career["payUs"]["src"]]:
+        if used not in source_ids:
+            errors.append(f"ai-career: unknown source {used}")
+
 counts["guide sections"] = len((guide or {}).get("sections", []))
 
 # Catalog index: must be regenerated whenever content changes
@@ -237,6 +279,8 @@ if not errors:
     catalog = load("catalog.json")
     if catalog is not None and catalog != build_catalog.build():
         errors.append("catalog.json is out of date: run python3 content-gen/build_catalog.py")
+    if load("outline.json") != json.loads(json.dumps(build_catalog.build_outline())):
+        errors.append("outline.json is out of date: run python3 content-gen/build_catalog.py")
     counts["catalog items"] = len((catalog or {}).get("items", []))
 
 # Learning overlays (learn-*.json): ids must exist, coverage of DSA and focus Q&A, files up to date

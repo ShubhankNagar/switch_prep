@@ -1,6 +1,6 @@
 # Existing content ids and routes (for linking from new content)
 
-Routes: /dsa/<patternId>/<problemId>, /system-design/<group>/<topicId> (groups: concepts, case-studies, lld-fundamentals, lld-problems, senior), /core/<subjectId> (?view=qa), /final-round/<day>, /ai/<moduleId>/<lessonId>, /traps (?area=<area>), /rounds/<roundId>, /guide, /habits, /focus
+Routes: /dsa/<patternId>/<problemId>, /system-design/<group>/<topicId> (groups: concepts, case-studies, lld-fundamentals, lld-problems, senior), /core/<subjectId> (?view=qa), /final-round/<day>, /ai/<moduleId>/<lessonId>, /traps (?area=<area>), /rounds/<roundId>, /guide (?section=<id>), /habits, /focus, /ai-sprint/<day>, /labs/<labId>, /ai-career, /mock (?track=ai)
 
 ## DSA patterns -> problems
 - arrays-hashing: two-sum, contains-duplicate, valid-anagram, group-anagrams, top-k-frequent-elements, product-of-array-except-self, longest-consecutive-sequence, subarray-sum-equals-k, maximum-subarray, sort-colors, majority-element, majority-element-ii, next-permutation, merge-sorted-array, set-matrix-zeroes, rotate-image, spiral-matrix, best-time-to-buy-and-sell-stock, valid-sudoku
@@ -43,3 +43,17 @@ Routes: /dsa/<patternId>/<problemId>, /system-design/<group>/<topicId> (groups: 
 ## New senior subjects being written now (ids reserved): production-debugging, performance, concurrency-practical, testing-code-review, cloud-devops, security, ai-assisted-engineering, senior-leadership
 ## New trap areas: java, concurrency, spring, jpa-hibernate, sql, dsa, system-design, distributed-systems, api-design, angular-js, os-networking, behavioral
 ## New senior system design (group 'senior'), ids reserved: failure-handling-resilience, idempotency-exactly-once, multi-region-disaster-recovery, observability-slos-at-scale, cost-and-capacity-planning, ai-system-design-rag, payment-processing-reliability, distributed-job-scheduler, metrics-monitoring-system, leaderboard-top-k-trending, flash-sale-inventory, webhook-delivery-system, collaborative-editor
+
+## AI engineer track (ai3_*.py)
+- s1-models: s1-llm, s1-api, s1-structured, s1-context, s1-cost
+- s2-retrieval: s2-embed, s2-chunk, s2-hybrid, s2-ragqa
+- s3-evals: s3-errors, s3-judge, s3-stats, s3-evalci
+- s4-agents: s4-agentloop, s4-tools, s4-memory, s4-agentevals
+- s5-production: s5-serving, s5-observability, s5-security, s5-ship
+- s6-depth: s6-transformer, s6-inference, s6-finetune, s6-ml
+- s7-design: s7-design, s7-ragdesign, s7-agentdesign, s7-story
+- s8-interviews: s8-loop, s8-coding, s8-offer
+- labs: retry-backoff, validate-json, cost-calculator, cosine-topk, chunker, rrf-fusion, retrieval-metrics, judge-agreement, is-it-better, agent-loop, token-bucket, permission-retrieval, attention, kv-cache
+- traps (area ai-engineering): trap-ai-engineering-temperature-zero, trap-ai-engineering-valid-json-wrong-answer, trap-ai-engineering-accuracy-of-judge, trap-ai-engineering-bigger-context, trap-ai-engineering-change-model-first, trap-ai-engineering-filter-after-generation, trap-ai-engineering-agent-by-default, trap-ai-engineering-fine-tune-for-facts, trap-ai-engineering-average-hides-regression, trap-ai-engineering-retry-everything, trap-ai-engineering-cosine-threshold, trap-ai-engineering-eval-set-leak
+- rounds: ai-python-coding, ai-depth, ai-system-design, ai-take-home
+- core subject ai-engineer-interview: questions aiq-001 to aiq-069 (append only)

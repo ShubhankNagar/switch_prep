@@ -252,6 +252,70 @@ Stay positive; never criticise your employer.
 The Core Subjects → Behavioral & HR section has 30 questions with model answers.
 """)
 
+add("ai-switch", "Switching to AI engineer", "🧠", r"""
+You aren't starting again. Most AI engineering work is backend work around an unreliable component: APIs, data, permissions,
+retries, tests and monitoring. You already do most of that. What's missing is a small set of new skills and *proof*.
+
+### Your position in one sentence
+> *"I'm a backend engineer with two years in Java and Spring Boot. I build AI features and measure them: my document assistant went from
+> 57% to 80% correct on 30 test questions, and I can show you what still fails."*
+
+Replace the numbers with your own. Never use someone else's, including these.
+
+### Resume changes
+- **Headline:** "Backend engineer, AI applications (Java, Python, RAG, evals)". Don't write "AI expert" or "prompt engineer".
+- **First project block:** your two measured projects, above older work projects if the role is an AI role.
+- **Bullet formula:** result, then how, then scale. *"Raised correct answers from 57% to 80% on 100 labelled questions by adding keyword search and reranking; p95 2.9 s at $0.004 a question."*
+- **Work bullets:** choose the ones about APIs, data, performance and incidents. They're the reason to hire you over a bootcamp graduate.
+- **Skills line, in this order:** Python, LLM APIs, RAG (pgvector), evals, agents and MCP, Java, Spring Boot, SQL, Docker, one cloud.
+- **Links:** live demo and repository. The README must show results in the first screen.
+- Leave out certificates, unless the ad asks for one.
+
+### Titles to search for
+AI Engineer · AI Backend Engineer · Applied AI Engineer · GenAI Engineer · LLM Engineer · Agentic AI Developer · Forward Deployed Engineer ·
+Backend Engineer (AI platform) · Software Engineer, AI
+
+Read the duties, not the title. **Good signs:** evals, retrieval, production, "own the feature". **Warning signs:** "train models from scratch" next to
+"0 to 2 years", ten frameworks in one line, or nobody who can say how quality is measured.
+
+### A message that gets answers
+Send it to an engineer or the hiring manager, two or three days after you apply.
+
+> Hi <name>, I saw your team is building <product feature>. I built something close to it: <one line>, and got <number> on <n> test cases.
+> The hardest part was <specific problem>. How are you handling that? I've applied for <role>, and here's a 60-second demo: <link>.
+
+It works because it's about their problem, it has a number, and it's easy to answer.
+
+### Weekly routine, from week 5 of the sprint
+
+| | Each week |
+|---|---|
+| Tailored applications | 15 |
+| Messages to engineers | 10 |
+| Mock interview | 1 |
+| Improvement to a project | 1 |
+| Review | Which step do you fail at? Fix only that one. |
+
+**No replies after 30 applications?** It's the resume or the projects. **Screening calls but nothing after?** Your two-minute story.
+**Failing technical rounds?** Write down every question and practise those.
+
+### Questions you'll be asked about the switch
+- *"You have no AI title. Why should we hire you?"* Show the project, the numbers and one failure you fixed. Then say what your backend years add.
+- *"Is this just hype for you?"* Name one thing you would **not** use an LLM for, and why.
+- *"Would you also do backend work?"* Yes. That's an advantage in this job.
+
+### Pay
+Use the ranges on [AI jobs in 2027](#/ai-career) as a rough guide only. They're estimates, and they disagree with each other. Ask recruiters for the band before you
+name a number. If you must go first, give a range from three sources whose lower end you'd accept. For the talk itself, see
+[Salary negotiation](#/guide?section=negotiation).
+
+**Two jobs that aren't worth it:** one where "AI" means writing prompts all day with no code ownership, and one where nobody can tell you how they know the system works.
+
+### If the search takes longer
+That's normal. Eight weeks can make you ready; the offers depend on timing too. Keep the routine, and use the third way in: **move inside your
+company.** Offer to build one small AI feature for your current project, with evals. It gives you a production story, and it's often faster than a new job.
+""")
+
 add("mock-interviews", "Mock interviews & practice platforms", "🎤", r"""
 Mocks are the closest thing to the real interview. Do at least **6** before your important interviews.
 
@@ -286,13 +350,10 @@ add("after-offer", "After the offer: first 90 days & the AI path", "🚀", r"""
 - Days 61-90: take on a larger piece; start reviewing others' code thoughtfully.
 - Keep a "brag document" of what you shipped and its impact: it makes appraisals and the next switch easy.
 
-### Becoming an AI engineer
-The AI Engineer Course on this site goes from Python to RAG, agents, fine-tuning and production LLMOps, and ends with
-doing it in Java via Spring AI so you can apply it at work immediately. A realistic path:
-1. Months 1-3 after joining: modules 1-6 (Python, ML, deep learning, transformers), 8-10 h/week.
-2. Months 4-6: modules 7-10 (LLM APIs, embeddings, RAG, agents); build 2 portfolio projects.
-3. Months 7-9: modules 11-14 (fine-tuning, evals, Spring AI, AI system design); look for AI features to build in
-   your product team, or apply for AI engineer roles with your projects.
+### Moving into AI later
+If you took a backend role first, you're in a good position: AI teams hire people who can run real systems. The
+[8-week AI engineer sprint](#/ai-sprint) needs about 15 hours a week, so it also works next to a new job. Look for one
+AI feature in your own product to build while you learn. A shipped feature beats any side project.
 """)
 
 OUT.write_text(json.dumps({"sections": sections}, ensure_ascii=False, indent=1))

@@ -1,21 +1,26 @@
-import { Component, computed, inject, resource } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
-import { Subject } from '../core/models';
+import { CoreOutline } from '../core/models';
 import { ProgressService } from '../core/progress.service';
+import { TrackService } from '../core/track.service';
 import { ProgressBar } from '../shared/ui';
+import { PageHead } from '../shared/page-head';
 
 const SENIOR_FROM = 12;
+const AI_FROM = 30;
 
 @Component({
   selector: 'app-core',
-  imports: [RouterLink, ProgressBar],
+  imports: [RouterLink, ProgressBar, PageHead],
   template: `
-    <h1>Core subjects</h1>
-    <p class="muted">Study notes + the interview questions actually asked for each subject. Product companies grill
-      2-YOE backend candidates hardest on Core Java, Spring Boot, SQL and your project; CS fundamentals (OS, CN, DBMS)
-      show up in OAs and the first technical round.</p>
+    <app-page-head art="core">
+      <h1>Core subjects</h1>
+      <p class="muted">Study notes + the interview questions actually asked for each subject. Product companies grill
+        2-YOE backend candidates hardest on Core Java, Spring Boot, SQL and your project; CS fundamentals (OS, CN, DBMS)
+        show up in OAs and the first technical round.</p>
+    </app-page-head>
     @for (g of groups(); track g.title) {
       @if (g.items.length) {
         <h2 class="section-title">{{ g.title }}</h2>
@@ -37,17 +42,23 @@ const SENIOR_FROM = 12;
 export class CorePage {
   protected progress = inject(ProgressService);
   private content = inject(ContentService);
-  private res = resource({ loader: () => this.content.subjects() });
-  protected subjects = computed(() => this.res.value() ?? []);
-  /** Subjects 12+ are the senior 2027 additions (production debugging, performance, ...). */
-  protected groups = computed(() => [
+  private track = inject(TrackService);
+  private outline = this.content.use(this.content.outline);
+  protected subjects = computed(() => this.outline.value()?.core ?? []);
+  /** Subjects 12 to 29 are the senior 2027 additions (production debugging, performance, ...), 30+ the AI ones. */
+  protected groups = computed(() => {
+    const ai = { title: 'AI engineer interviews', note: 'The question bank for AI engineer loops, from tokens to AI system design.',
+      items: this.subjects().filter(s => s.order >= AI_FROM) };
+    const rest = [
     { title: 'Your stack and fundamentals', note: 'The resume deep-dive round probes these for 45-60 minutes.',
       items: this.subjects().filter(s => s.order < SENIOR_FROM) },
     { title: 'Senior signals (2027)', note: 'What separates a senior answer: debugging live systems, performance, '
       + 'concurrency, testing and review, cloud, security, working with AI tools, and leading without authority.',
-      items: this.subjects().filter(s => s.order >= SENIOR_FROM) },
-  ]);
-  done(s: Subject) {
-    return this.progress.countDone([...s.notes.map(n => keys.note(s.id, n.id)), ...s.qa.map(q => keys.qa(q.id ?? q.q))]);
+      items: this.subjects().filter(s => s.order >= SENIOR_FROM && s.order < AI_FROM) },
+    ];
+    return this.track.isAi() ? [ai, ...rest] : [...rest, ai];
+  });
+  done(s: CoreOutline) {
+    return this.progress.countDone([...s.notes.map(n => keys.note(s.id, n.id)), ...s.qa.map(keys.qa)]);
   }
 }

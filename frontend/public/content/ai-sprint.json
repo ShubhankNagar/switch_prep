@@ -1,0 +1,2677 @@
+{
+ "intro": "Eight weeks from backend developer to interview-ready AI engineer. Each week has five study days, one build and one gate. You learn an idea, write it in a lab, answer real interview questions about it aloud, and put it into a project with measured results.",
+ "honest": "The whole plan is about **122 hours**: roughly 1.2 to 2.3 hours on study days, four on build days. Working full time, that's two months. With whole days free, choose the 4-week pace. It can make you ready to interview well. It can't guarantee an offer, and the search itself often takes a few more months, which is why applications start in week 5.",
+ "hours": 122,
+ "weeks": [
+  {
+   "week": 1,
+   "module": "s1-models",
+   "title": "Models, prompts and reliable calls",
+   "goal": "Understand how a model writes, and call one the way production code should.",
+   "gate": [
+    "Explain in 60 seconds why models invent facts",
+    "Write retry with jitter from memory in under 20 minutes",
+    "Say what 100,000 requests a day would cost for your idea"
+   ]
+  },
+  {
+   "week": 2,
+   "module": "s2-retrieval",
+   "title": "Retrieval that finds the right passage",
+   "goal": "Build search that works on codes, paraphrases and follow-up questions, and measure it.",
+   "gate": [
+    "Debug 'wrong answer, right document exists' aloud, stage by stage",
+    "Write RRF from memory",
+    "Quote your own recall@5 and recall@50"
+   ]
+  },
+  {
+   "week": 3,
+   "module": "s3-evals",
+   "title": "Evals: knowing whether it works",
+   "goal": "The skill that separates candidates. Read failures, build a trusted judge, and decide with numbers.",
+   "gate": [
+    "Explain why 91% judge agreement can be worthless",
+    "Say how many cases you need to detect a 5-point gain",
+    "Show your failure table to someone and defend the first fix"
+   ]
+  },
+  {
+   "week": 4,
+   "module": "s4-agents",
+   "title": "Agents, tools and MCP",
+   "goal": "Build systems that take actions, recover from errors, and know when to stop.",
+   "gate": [
+    "Say when you would not build an agent",
+    "Write the agent loop from memory",
+    "Explain MCP and what it does not do"
+   ]
+  },
+  {
+   "week": 5,
+   "module": "s5-production",
+   "title": "Production, security and applying",
+   "goal": "Make it fast, safe, observable and affordable. Start sending applications this week.",
+   "gate": [
+    "Explain the lethal trifecta with your own project",
+    "Explain slow first token against slow streaming",
+    "Ten applications and five messages sent"
+   ]
+  },
+  {
+   "week": 6,
+   "module": "s6-depth",
+   "title": "Model depth for the fundamentals round",
+   "goal": "Enough about transformers, inference, tuning and classic ML to answer the third 'why?'.",
+   "gate": [
+    "Write attention with a causal mask from memory",
+    "Work out the KV cache of a 70B model on paper",
+    "Explain precision and recall with your own judge as the example"
+   ]
+  },
+  {
+   "week": 7,
+   "module": "s7-design",
+   "title": "AI system design and your story",
+   "goal": "Practise the round that sets your level, and turn projects into interview material.",
+   "gate": [
+    "A timed 45-minute design with evals covered before anyone asks",
+    "Two-minute project story, recorded and trimmed",
+    "Resume with at least three measured bullets"
+   ]
+  },
+  {
+   "week": 8,
+   "module": "s8-interviews",
+   "title": "Interviews",
+   "goal": "Rehearse until the answers come out loud without effort. Keep applying.",
+   "gate": [
+    "Nail 8 of 10 in a mock with the AI engineer subject",
+    "Two full loops recorded",
+    "At least 40 applications sent in total"
+   ]
+  }
+ ],
+ "days": [
+  {
+   "day": 1,
+   "week": 1,
+   "title": "How a model writes",
+   "kind": "study",
+   "minutes": 140,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "How a model writes",
+     "minutes": 25,
+     "link": "/ai/s1-models/s1-llm",
+     "key": "ai:s1-llm",
+     "id": "s1-llm"
+    },
+    {
+     "type": "watch",
+     "title": "Karpathy: Intro to Large Language Models",
+     "minutes": 60,
+     "url": "https://www.youtube.com/watch?v=zjkBMFhNj_g",
+     "id": "karpathy",
+     "detail": "59 min. The best single hour in this plan.",
+     "key": "aiplan:d1:karpathy"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: Python Syntax: A Java Developer's Translation Guide",
+     "minutes": 45,
+     "link": "/ai/m01-python/m01-l1-syntax",
+     "key": "ai:m01-l1-syntax",
+     "id": "m01-l1-syntax"
+    },
+    {
+     "type": "recall",
+     "title": "What happens between sending a prompt and seeing the answer?",
+     "minutes": 5,
+     "key": "qa:aiq-001",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-001",
+     "id": "aiq-001"
+    },
+    {
+     "type": "recall",
+     "title": "Your prompt says 'return only JSON' and temperature is 0, yet json.loads crashes about once in 500 calls. Why, and what do you do?",
+     "minutes": 5,
+     "key": "qa:aiq-002",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-002",
+     "id": "aiq-002"
+    }
+   ]
+  },
+  {
+   "day": 2,
+   "week": 1,
+   "title": "Reliable calls",
+   "kind": "study",
+   "minutes": 110,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Calling a model reliably",
+     "minutes": 25,
+     "link": "/ai/s1-models/s1-api",
+     "key": "ai:s1-api",
+     "id": "s1-api"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Retry with backoff and jitter",
+     "minutes": 25,
+     "link": "/labs/retry-backoff",
+     "key": "lab:retry-backoff",
+     "id": "retry-backoff"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: Lists, Dicts, Sets, Tuples & Comprehensions",
+     "minutes": 50,
+     "link": "/ai/m01-python/m01-l2-collections",
+     "key": "ai:m01-l2-collections",
+     "id": "m01-l2-collections"
+    },
+    {
+     "type": "recall",
+     "title": "Which costs more: 1,000 tokens in and 1,000 out, or 2,000 in and 100 out?",
+     "minutes": 5,
+     "key": "qa:aiq-003",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-003",
+     "id": "aiq-003"
+    },
+    {
+     "type": "recall",
+     "title": "You put 60 documents in the context and the model misses a fact in document 31. It fits in the window. What's going on?",
+     "minutes": 5,
+     "key": "qa:aiq-004",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-004",
+     "id": "aiq-004"
+    }
+   ]
+  },
+  {
+   "day": 3,
+   "week": 1,
+   "title": "Structured output",
+   "kind": "study",
+   "minutes": 100,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Structured output",
+     "minutes": 20,
+     "link": "/ai/s1-models/s1-structured",
+     "key": "ai:s1-structured",
+     "id": "s1-structured"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Parse a model's messy JSON",
+     "minutes": 25,
+     "link": "/labs/validate-json",
+     "key": "lab:validate-json",
+     "id": "validate-json"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: Type Hints, Pydantic & Async Basics",
+     "minutes": 50,
+     "link": "/ai/m01-python/m01-l6-typing-async",
+     "key": "ai:m01-l6-typing-async",
+     "id": "m01-l6-typing-async"
+    },
+    {
+     "type": "recall",
+     "title": "Your prompt cache hit rate dropped from 80% to zero after a small release. Where do you look?",
+     "minutes": 5,
+     "key": "qa:aiq-005",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-005",
+     "id": "aiq-005"
+    }
+   ]
+  },
+  {
+   "day": 4,
+   "week": 1,
+   "title": "Context engineering",
+   "kind": "study",
+   "minutes": 112,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Prompt and context engineering",
+     "minutes": 25,
+     "link": "/ai/s1-models/s1-context",
+     "key": "ai:s1-context",
+     "id": "s1-context"
+    },
+    {
+     "type": "watch",
+     "title": "Jason Liu: Pydantic is all you need",
+     "minutes": 17,
+     "url": "https://www.youtube.com/watch?v=yj-wSRJwrrc",
+     "id": "pydantic",
+     "key": "aiplan:d4:pydantic"
+    },
+    {
+     "type": "dsa",
+     "title": "Two Sum (in Python)",
+     "minutes": 30,
+     "link": "/dsa/arrays-hashing/two-sum",
+     "key": "dsa:two-sum",
+     "id": "two-sum"
+    },
+    {
+     "type": "dsa",
+     "title": "Group Anagrams (in Python)",
+     "minutes": 30,
+     "link": "/dsa/arrays-hashing/group-anagrams",
+     "key": "dsa:group-anagrams",
+     "id": "group-anagrams"
+    },
+    {
+     "type": "recall",
+     "title": "How do you choose few-shot examples, and where do they go?",
+     "minutes": 5,
+     "key": "qa:aiq-006",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-006",
+     "id": "aiq-006"
+    },
+    {
+     "type": "recall",
+     "title": "How do you make a call to a model API production-ready?",
+     "minutes": 5,
+     "key": "qa:aiq-007",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-007",
+     "id": "aiq-007"
+    }
+   ]
+  },
+  {
+   "day": 5,
+   "week": 1,
+   "title": "Cost and caching",
+   "kind": "study",
+   "minutes": 90,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Cost, latency and caching",
+     "minutes": 25,
+     "link": "/ai/s1-models/s1-cost",
+     "key": "ai:s1-cost",
+     "id": "s1-cost"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: What will it cost at scale?",
+     "minutes": 20,
+     "link": "/labs/cost-calculator",
+     "key": "lab:cost-calculator",
+     "id": "cost-calculator"
+    },
+    {
+     "type": "dsa",
+     "title": "Top K Frequent Elements (in Python)",
+     "minutes": 30,
+     "link": "/dsa/arrays-hashing/top-k-frequent-elements",
+     "key": "dsa:top-k-frequent-elements",
+     "id": "top-k-frequent-elements"
+    },
+    {
+     "type": "trap",
+     "title": "Retry until it works",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-retry-everything",
+     "key": "trap:trap-ai-engineering-retry-everything",
+     "id": "trap-ai-engineering-retry-everything"
+    },
+    {
+     "type": "trap",
+     "title": "The schema passed, so the data must be right",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-valid-json-wrong-answer",
+     "key": "trap:trap-ai-engineering-valid-json-wrong-answer",
+     "id": "trap-ai-engineering-valid-json-wrong-answer"
+    },
+    {
+     "type": "recall",
+     "title": "How do you choose a model for a new feature?",
+     "minutes": 5,
+     "key": "qa:aiq-008",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-008",
+     "id": "aiq-008"
+    }
+   ]
+  },
+  {
+   "day": 6,
+   "week": 1,
+   "title": "Build: ticket triage",
+   "kind": "build",
+   "minutes": 240,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Ticket triage API",
+     "minutes": 240,
+     "link": "/ai/s1-models",
+     "key": "ai:s1-models:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s1-models-project"
+    }
+   ]
+  },
+  {
+   "day": 7,
+   "week": 1,
+   "title": "Week 1 gate",
+   "kind": "gate",
+   "minutes": 115,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 5 questions aloud",
+     "minutes": 20,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "detail": "Two minutes each. Whatever you miss goes to your revision list.",
+     "key": "aiplan:d7:mock"
+    },
+    {
+     "type": "revise",
+     "title": "Clear the revision list",
+     "minutes": 20,
+     "link": "/revision",
+     "id": "revise",
+     "detail": "Recall first, then look.",
+     "key": "aiplan:d7:revise"
+    },
+    {
+     "type": "gate",
+     "title": "Week 1 gate",
+     "minutes": 25,
+     "link": "/ai/s1-models",
+     "id": "gate",
+     "detail": "Check each one honestly: Explain in 60 seconds why models invent facts; Write retry with jitter from memory in under 20 minutes; Say what 100,000 requests a day would cost for your idea.",
+     "key": "aiplan:d7:gate"
+    },
+    {
+     "type": "revise",
+     "title": "Catch up, or rest",
+     "minutes": 45,
+     "id": "catchup",
+     "detail": "If nothing is open, take the evening off. It's part of the plan.",
+     "key": "aiplan:d7:catchup"
+    },
+    {
+     "type": "trap",
+     "title": "Temperature 0 and the test that fails on Tuesday",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-temperature-zero",
+     "key": "trap:trap-ai-engineering-temperature-zero",
+     "id": "trap-ai-engineering-temperature-zero"
+    }
+   ]
+  },
+  {
+   "day": 8,
+   "week": 2,
+   "title": "Embeddings",
+   "kind": "study",
+   "minutes": 117,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Embeddings and vector search",
+     "minutes": 25,
+     "link": "/ai/s2-retrieval/s2-embed",
+     "key": "ai:s2-embed",
+     "id": "s2-embed"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Cosine similarity and top-k",
+     "minutes": 20,
+     "link": "/labs/cosine-topk",
+     "key": "lab:cosine-topk",
+     "id": "cosine-topk"
+    },
+    {
+     "type": "watch",
+     "title": "3Blue1Brown: Transformers, the tech behind LLMs",
+     "minutes": 27,
+     "url": "https://www.youtube.com/watch?v=wjZofJX0v4M",
+     "id": "transformers",
+     "key": "aiplan:d8:transformers"
+    },
+    {
+     "type": "dsa",
+     "title": "Longest Substring Without Repeating Characters (in Python)",
+     "minutes": 30,
+     "link": "/dsa/sliding-window/longest-substring-without-repeating-characters",
+     "key": "dsa:longest-substring-without-repeating-characters",
+     "id": "longest-substring-without-repeating-characters"
+    },
+    {
+     "type": "recall",
+     "title": "When do you use RAG, when long context, and when fine-tuning?",
+     "minutes": 5,
+     "key": "qa:aiq-009",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-009",
+     "id": "aiq-009"
+    },
+    {
+     "type": "recall",
+     "title": "Your RAG bot gives a wrong answer, although the right document exists. Walk me through your debugging.",
+     "minutes": 5,
+     "key": "qa:aiq-010",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-010",
+     "id": "aiq-010"
+    },
+    {
+     "type": "recall",
+     "title": "How do you choose a chunk size?",
+     "minutes": 5,
+     "key": "qa:aiq-011",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-011",
+     "id": "aiq-011"
+    }
+   ]
+  },
+  {
+   "day": 9,
+   "week": 2,
+   "title": "Chunking",
+   "kind": "study",
+   "minutes": 103,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Chunking documents",
+     "minutes": 20,
+     "link": "/ai/s2-retrieval/s2-chunk",
+     "key": "ai:s2-chunk",
+     "id": "s2-chunk"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Chunk text with overlap",
+     "minutes": 25,
+     "link": "/labs/chunker",
+     "key": "lab:chunker",
+     "id": "chunker"
+    },
+    {
+     "type": "watch",
+     "title": "Jerry Liu: Building production-ready RAG",
+     "minutes": 18,
+     "url": "https://www.youtube.com/watch?v=TRjq7t2Ms5I",
+     "id": "prod-rag",
+     "key": "aiplan:d9:prod-rag"
+    },
+    {
+     "type": "dsa",
+     "title": "Merge Intervals (in Python)",
+     "minutes": 30,
+     "link": "/dsa/intervals/merge-intervals",
+     "key": "dsa:merge-intervals",
+     "id": "merge-intervals"
+    },
+    {
+     "type": "recall",
+     "title": "Users search for part number KX-2207B and get similar-looking parts. Vector search is working as designed. Explain, and fix it.",
+     "minutes": 5,
+     "key": "qa:aiq-012",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-012",
+     "id": "aiq-012"
+    },
+    {
+     "type": "recall",
+     "title": "What does a reranker add, and what does it cost?",
+     "minutes": 5,
+     "key": "qa:aiq-013",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-013",
+     "id": "aiq-013"
+    }
+   ]
+  },
+  {
+   "day": 10,
+   "week": 2,
+   "title": "Hybrid search",
+   "kind": "study",
+   "minutes": 90,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Hybrid search and reranking",
+     "minutes": 25,
+     "link": "/ai/s2-retrieval/s2-hybrid",
+     "key": "ai:s2-hybrid",
+     "id": "s2-hybrid"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Fuse two rankings with RRF",
+     "minutes": 20,
+     "link": "/labs/rrf-fusion",
+     "key": "lab:rrf-fusion",
+     "id": "rrf-fusion"
+    },
+    {
+     "type": "dsa",
+     "title": "Kth Largest Element in an Array (in Python)",
+     "minutes": 30,
+     "link": "/dsa/heap/kth-largest-element-in-an-array",
+     "key": "dsa:kth-largest-element-in-an-array",
+     "id": "kth-largest-element-in-an-array"
+    },
+    {
+     "type": "trap",
+     "title": "The 0.8 similarity threshold",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-cosine-threshold",
+     "key": "trap:trap-ai-engineering-cosine-threshold",
+     "id": "trap-ai-engineering-cosine-threshold"
+    },
+    {
+     "type": "recall",
+     "title": "The first question works, but follow-ups like 'and for contractors?' fail. Why?",
+     "minutes": 5,
+     "key": "qa:aiq-014",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-014",
+     "id": "aiq-014"
+    },
+    {
+     "type": "recall",
+     "title": "'How many contracts expire this quarter?' fails in your RAG system. What do you tell the product owner?",
+     "minutes": 5,
+     "key": "qa:aiq-015",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-015",
+     "id": "aiq-015"
+    }
+   ]
+  },
+  {
+   "day": 11,
+   "week": 2,
+   "title": "Debugging RAG",
+   "kind": "study",
+   "minutes": 75,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Debugging and measuring RAG",
+     "minutes": 30,
+     "link": "/ai/s2-retrieval/s2-ragqa",
+     "key": "ai:s2-ragqa",
+     "id": "s2-ragqa"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Recall@k, MRR and nDCG",
+     "minutes": 25,
+     "link": "/labs/retrieval-metrics",
+     "key": "lab:retrieval-metrics",
+     "id": "retrieval-metrics"
+    },
+    {
+     "type": "trap",
+     "title": "The answer is wrong, so upgrade the model",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-change-model-first",
+     "key": "trap:trap-ai-engineering-change-model-first",
+     "id": "trap-ai-engineering-change-model-first"
+    },
+    {
+     "type": "trap",
+     "title": "Just use the million-token window",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-bigger-context",
+     "key": "trap:trap-ai-engineering-bigger-context",
+     "id": "trap-ai-engineering-bigger-context"
+    },
+    {
+     "type": "recall",
+     "title": "How do you get a system to say 'I don't know' at the right time?",
+     "minutes": 5,
+     "key": "qa:aiq-016",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-016",
+     "id": "aiq-016"
+    },
+    {
+     "type": "recall",
+     "title": "You want to switch to a better embedding model. What's the plan?",
+     "minutes": 5,
+     "key": "qa:aiq-017",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-017",
+     "id": "aiq-017"
+    }
+   ]
+  },
+  {
+   "day": 12,
+   "week": 2,
+   "title": "RAG end to end",
+   "kind": "study",
+   "minutes": 115,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Full course: Build a Naive RAG System End-to-End",
+     "minutes": 60,
+     "link": "/ai/m09-rag/m09-naive-rag-end-to-end",
+     "key": "ai:m09-naive-rag-end-to-end",
+     "id": "m09-naive-rag-end-to-end"
+    },
+    {
+     "type": "build",
+     "title": "Start flagship 1: parse your documents and read 20 chunks",
+     "minutes": 45,
+     "link": "/ai/s2-retrieval",
+     "id": "chunks",
+     "key": "aiplan:d12:chunks"
+    },
+    {
+     "type": "recall",
+     "title": "pgvector or a dedicated vector database?",
+     "minutes": 5,
+     "key": "qa:aiq-018",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-018",
+     "id": "aiq-018"
+    },
+    {
+     "type": "recall",
+     "title": "A policy was updated yesterday and the bot still quotes the old one. How do you design against that?",
+     "minutes": 5,
+     "key": "qa:aiq-019",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-019",
+     "id": "aiq-019"
+    }
+   ]
+  },
+  {
+   "day": 13,
+   "week": 2,
+   "title": "Build: cited answers",
+   "kind": "build",
+   "minutes": 240,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Flagship 1: cited answers over documents you know",
+     "minutes": 240,
+     "link": "/ai/s2-retrieval",
+     "key": "ai:s2-retrieval:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s2-retrieval-project"
+    }
+   ]
+  },
+  {
+   "day": 14,
+   "week": 2,
+   "title": "Week 2 gate",
+   "kind": "gate",
+   "minutes": 110,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 5 questions aloud",
+     "minutes": 20,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "detail": "Two minutes each. Whatever you miss goes to your revision list.",
+     "key": "aiplan:d14:mock"
+    },
+    {
+     "type": "revise",
+     "title": "Clear the revision list",
+     "minutes": 20,
+     "link": "/revision",
+     "id": "revise",
+     "detail": "Recall first, then look.",
+     "key": "aiplan:d14:revise"
+    },
+    {
+     "type": "gate",
+     "title": "Week 2 gate",
+     "minutes": 25,
+     "link": "/ai/s2-retrieval",
+     "id": "gate",
+     "detail": "Check each one honestly: Debug 'wrong answer, right document exists' aloud, stage by stage; Write RRF from memory; Quote your own recall@5 and recall@50.",
+     "key": "aiplan:d14:gate"
+    },
+    {
+     "type": "revise",
+     "title": "Catch up, or rest",
+     "minutes": 45,
+     "id": "catchup",
+     "detail": "If nothing is open, take the evening off. It's part of the plan.",
+     "key": "aiplan:d14:catchup"
+    }
+   ]
+  },
+  {
+   "day": 15,
+   "week": 3,
+   "title": "Error analysis",
+   "kind": "study",
+   "minutes": 125,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Error analysis",
+     "minutes": 25,
+     "link": "/ai/s3-evals/s3-errors",
+     "key": "ai:s3-errors",
+     "id": "s3-errors"
+    },
+    {
+     "type": "watch",
+     "title": "Read: Evals FAQ by Hamel Husain and Shreya Shankar",
+     "minutes": 60,
+     "url": "https://hamel.dev/blog/posts/evals-faq/",
+     "id": "evals-faq",
+     "detail": "The most useful page on this subject.",
+     "key": "aiplan:d15:evals-faq"
+    },
+    {
+     "type": "dsa",
+     "title": "Valid Parentheses (in Python)",
+     "minutes": 30,
+     "link": "/dsa/stack/valid-parentheses",
+     "key": "dsa:valid-parentheses",
+     "id": "valid-parentheses"
+    },
+    {
+     "type": "recall",
+     "title": "How do you know your AI feature works?",
+     "minutes": 5,
+     "key": "qa:aiq-020",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-020",
+     "id": "aiq-020"
+    },
+    {
+     "type": "recall",
+     "title": "You have no users and no labelled data. How do you start evaluating?",
+     "minutes": 5,
+     "key": "qa:aiq-021",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-021",
+     "id": "aiq-021"
+    }
+   ]
+  },
+  {
+   "day": 16,
+   "week": 3,
+   "title": "LLM judges",
+   "kind": "study",
+   "minutes": 95,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Golden sets and LLM judges",
+     "minutes": 30,
+     "link": "/ai/s3-evals/s3-judge",
+     "key": "ai:s3-judge",
+     "id": "s3-judge"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Can you trust your LLM judge?",
+     "minutes": 20,
+     "link": "/labs/judge-agreement",
+     "key": "lab:judge-agreement",
+     "id": "judge-agreement"
+    },
+    {
+     "type": "trap",
+     "title": "The judge that agrees 90% of the time",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-accuracy-of-judge",
+     "key": "trap:trap-ai-engineering-accuracy-of-judge",
+     "id": "trap-ai-engineering-accuracy-of-judge"
+    },
+    {
+     "type": "dsa",
+     "title": "Daily Temperatures (in Python)",
+     "minutes": 30,
+     "link": "/dsa/stack/daily-temperatures",
+     "key": "dsa:daily-temperatures",
+     "id": "daily-temperatures"
+    },
+    {
+     "type": "recall",
+     "title": "Your LLM judge agrees with human labels 91% of the time. Is it good enough?",
+     "minutes": 5,
+     "key": "qa:aiq-022",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-022",
+     "id": "aiq-022"
+    },
+    {
+     "type": "recall",
+     "title": "Offline evals are flat at 92%, but users are complaining more. What's happening?",
+     "minutes": 5,
+     "key": "qa:aiq-023",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-023",
+     "id": "aiq-023"
+    }
+   ]
+  },
+  {
+   "day": 17,
+   "week": 3,
+   "title": "Is it better?",
+   "kind": "study",
+   "minutes": 90,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Is it really better?",
+     "minutes": 20,
+     "link": "/ai/s3-evals/s3-stats",
+     "key": "ai:s3-stats",
+     "id": "s3-stats"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Is version B really better?",
+     "minutes": 25,
+     "link": "/labs/is-it-better",
+     "key": "lab:is-it-better",
+     "id": "is-it-better"
+    },
+    {
+     "type": "trap",
+     "title": "The new prompt scores higher, ship it",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-average-hides-regression",
+     "key": "trap:trap-ai-engineering-average-hides-regression",
+     "id": "trap-ai-engineering-average-hides-regression"
+    },
+    {
+     "type": "dsa",
+     "title": "Koko Eating Bananas (in Python)",
+     "minutes": 30,
+     "link": "/dsa/binary-search/koko-eating-bananas",
+     "key": "dsa:koko-eating-bananas",
+     "id": "koko-eating-bananas"
+    },
+    {
+     "type": "recall",
+     "title": "The bot got worse this week. Nobody deployed anything. Where do you look?",
+     "minutes": 5,
+     "key": "qa:aiq-024",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-024",
+     "id": "aiq-024"
+    },
+    {
+     "type": "recall",
+     "title": "Version B scores 83% and A scores 80% on 100 cases. Do you ship B?",
+     "minutes": 5,
+     "key": "qa:aiq-025",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-025",
+     "id": "aiq-025"
+    }
+   ]
+  },
+  {
+   "day": 18,
+   "week": 3,
+   "title": "Evals in CI",
+   "kind": "study",
+   "minutes": 95,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Evals in your release pipeline",
+     "minutes": 25,
+     "link": "/ai/s3-evals/s3-evalci",
+     "key": "ai:s3-evalci",
+     "id": "s3-evalci"
+    },
+    {
+     "type": "build",
+     "title": "Label 30 outputs of flagship 1 yourself",
+     "minutes": 60,
+     "link": "/ai/s3-evals",
+     "id": "label",
+     "detail": "One plain sentence on the first thing that went wrong in each.",
+     "key": "aiplan:d18:label"
+    },
+    {
+     "type": "recall",
+     "title": "Which metrics do you use for a RAG system?",
+     "minutes": 5,
+     "key": "qa:aiq-026",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-026",
+     "id": "aiq-026"
+    },
+    {
+     "type": "recall",
+     "title": "What do you measure offline, and what only shows up online?",
+     "minutes": 5,
+     "key": "qa:aiq-027",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-027",
+     "id": "aiq-027"
+    }
+   ]
+  },
+  {
+   "day": 19,
+   "week": 3,
+   "title": "Evals, deeper",
+   "kind": "study",
+   "minutes": 115,
+   "tasks": [
+    {
+     "type": "watch",
+     "title": "Lenny's Podcast: Why AI evals are the hottest new skill",
+     "minutes": 75,
+     "url": "https://www.youtube.com/watch?v=BsWxPI9UM4c",
+     "id": "lenny",
+     "detail": "1 h 46 min. Watch at 1.5x.",
+     "key": "aiplan:d19:lenny"
+    },
+    {
+     "type": "trap",
+     "title": "95% on the eval set, 70% in production",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-eval-set-leak",
+     "key": "trap:trap-ai-engineering-eval-set-leak",
+     "id": "trap-ai-engineering-eval-set-leak"
+    },
+    {
+     "type": "dsa",
+     "title": "Search in Rotated Sorted Array (in Python)",
+     "minutes": 30,
+     "link": "/dsa/binary-search/search-in-rotated-sorted-array",
+     "key": "dsa:search-in-rotated-sorted-array",
+     "id": "search-in-rotated-sorted-array"
+    },
+    {
+     "type": "recall",
+     "title": "How do you run evals in CI without making it slow and expensive?",
+     "minutes": 5,
+     "key": "qa:aiq-028",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-028",
+     "id": "aiq-028"
+    }
+   ]
+  },
+  {
+   "day": 20,
+   "week": 3,
+   "title": "Build: eval report",
+   "kind": "build",
+   "minutes": 240,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Give flagship 1 an eval report",
+     "minutes": 240,
+     "link": "/ai/s3-evals",
+     "key": "ai:s3-evals:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s3-evals-project"
+    }
+   ]
+  },
+  {
+   "day": 21,
+   "week": 3,
+   "title": "Week 3 gate",
+   "kind": "gate",
+   "minutes": 122,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 8 questions aloud",
+     "minutes": 32,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "detail": "Two minutes each. Whatever you miss goes to your revision list.",
+     "key": "aiplan:d21:mock"
+    },
+    {
+     "type": "revise",
+     "title": "Clear the revision list",
+     "minutes": 20,
+     "link": "/revision",
+     "id": "revise",
+     "detail": "Recall first, then look.",
+     "key": "aiplan:d21:revise"
+    },
+    {
+     "type": "gate",
+     "title": "Week 3 gate",
+     "minutes": 25,
+     "link": "/ai/s3-evals",
+     "id": "gate",
+     "detail": "Check each one honestly: Explain why 91% judge agreement can be worthless; Say how many cases you need to detect a 5-point gain; Show your failure table to someone and defend the first fix.",
+     "key": "aiplan:d21:gate"
+    },
+    {
+     "type": "revise",
+     "title": "Catch up, or rest",
+     "minutes": 45,
+     "id": "catchup",
+     "detail": "If nothing is open, take the evening off. It's part of the plan.",
+     "key": "aiplan:d21:catchup"
+    }
+   ]
+  },
+  {
+   "day": 22,
+   "week": 4,
+   "title": "The agent loop",
+   "kind": "study",
+   "minutes": 95,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Agents, and when not to build one",
+     "minutes": 30,
+     "link": "/ai/s4-agents/s4-agentloop",
+     "key": "ai:s4-agentloop",
+     "id": "s4-agentloop"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Build an agent loop",
+     "minutes": 35,
+     "link": "/labs/agent-loop",
+     "key": "lab:agent-loop",
+     "id": "agent-loop"
+    },
+    {
+     "type": "watch",
+     "title": "Barry Zhang: How we build effective agents",
+     "minutes": 15,
+     "url": "https://www.youtube.com/watch?v=D7_ipDqhtwk",
+     "id": "barry",
+     "key": "aiplan:d22:barry"
+    },
+    {
+     "type": "trap",
+     "title": "Design an agent to process invoices",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-agent-by-default",
+     "key": "trap:trap-ai-engineering-agent-by-default",
+     "id": "trap-ai-engineering-agent-by-default"
+    },
+    {
+     "type": "recall",
+     "title": "What's the difference between a workflow and an agent, and how do you choose?",
+     "minutes": 5,
+     "key": "qa:aiq-029",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-029",
+     "id": "aiq-029"
+    },
+    {
+     "type": "recall",
+     "title": "Each step of your agent is 95% reliable, yet most long tasks fail. Why, and what do you do?",
+     "minutes": 5,
+     "key": "qa:aiq-030",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-030",
+     "id": "aiq-030"
+    }
+   ]
+  },
+  {
+   "day": 23,
+   "week": 4,
+   "title": "Tools and MCP",
+   "kind": "study",
+   "minutes": 125,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Tool design and MCP",
+     "minutes": 30,
+     "link": "/ai/s4-agents/s4-tools",
+     "key": "ai:s4-tools",
+     "id": "s4-tools"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: MCP Servers and Clients with Spring AI",
+     "minutes": 40,
+     "link": "/ai/m13-spring-ai/m13-mcp-spring",
+     "key": "ai:m13-mcp-spring",
+     "id": "m13-mcp-spring"
+    },
+    {
+     "type": "watch",
+     "title": "MCP workshop, first 45 minutes",
+     "minutes": 45,
+     "url": "https://www.youtube.com/watch?v=kQmXtrmQ5Zg",
+     "id": "mcp",
+     "key": "aiplan:d23:mcp"
+    },
+    {
+     "type": "recall",
+     "title": "Your agent often picks the wrong tool. How do you fix it?",
+     "minutes": 5,
+     "key": "qa:aiq-031",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-031",
+     "id": "aiq-031"
+    },
+    {
+     "type": "recall",
+     "title": "What is MCP, and how is it different from function calling?",
+     "minutes": 5,
+     "key": "qa:aiq-032",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-032",
+     "id": "aiq-032"
+    }
+   ]
+  },
+  {
+   "day": 24,
+   "week": 4,
+   "title": "Memory and recovery",
+   "kind": "study",
+   "minutes": 120,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Memory and long-running tasks",
+     "minutes": 25,
+     "link": "/ai/s4-agents/s4-memory",
+     "key": "ai:s4-memory",
+     "id": "s4-memory"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: Tool Calling in Spring AI",
+     "minutes": 40,
+     "link": "/ai/m13-spring-ai/m13-tool-calling",
+     "key": "ai:m13-tool-calling",
+     "id": "m13-tool-calling"
+    },
+    {
+     "type": "sd",
+     "title": "Idempotency & Exactly-Once Processing",
+     "minutes": 15,
+     "link": "/system-design/senior/idempotency-exactly-once",
+     "key": "sd:idempotency-exactly-once",
+     "id": "idempotency-exactly-once"
+    },
+    {
+     "type": "dsa",
+     "title": "Number of Islands (in Python)",
+     "minutes": 30,
+     "link": "/dsa/graphs/number-of-islands",
+     "key": "dsa:number-of-islands",
+     "id": "number-of-islands"
+    },
+    {
+     "type": "recall",
+     "title": "How do you stop an agent from looping forever or burning money?",
+     "minutes": 5,
+     "key": "qa:aiq-033",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-033",
+     "id": "aiq-033"
+    },
+    {
+     "type": "recall",
+     "title": "How would you give an assistant memory across sessions?",
+     "minutes": 5,
+     "key": "qa:aiq-034",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-034",
+     "id": "aiq-034"
+    }
+   ]
+  },
+  {
+   "day": 25,
+   "week": 4,
+   "title": "Agent evals",
+   "kind": "study",
+   "minutes": 115,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Evaluating agents",
+     "minutes": 25,
+     "link": "/ai/s4-agents/s4-agentevals",
+     "key": "ai:s4-agentevals",
+     "id": "s4-agentevals"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: LangGraph Basics: Agents as State Machines",
+     "minutes": 50,
+     "link": "/ai/m10-agents/m10-langgraph",
+     "key": "ai:m10-langgraph",
+     "id": "m10-langgraph"
+    },
+    {
+     "type": "dsa",
+     "title": "Course Schedule (in Python)",
+     "minutes": 30,
+     "link": "/dsa/graphs/course-schedule",
+     "key": "dsa:course-schedule",
+     "id": "course-schedule"
+    },
+    {
+     "type": "recall",
+     "title": "When is a multi-agent system worth it?",
+     "minutes": 5,
+     "key": "qa:aiq-035",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-035",
+     "id": "aiq-035"
+    },
+    {
+     "type": "recall",
+     "title": "How do you add human approval to an agent without ruining the experience?",
+     "minutes": 5,
+     "key": "qa:aiq-036",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-036",
+     "id": "aiq-036"
+    }
+   ]
+  },
+  {
+   "day": 26,
+   "week": 4,
+   "title": "Agents in interviews",
+   "kind": "study",
+   "minutes": 112,
+   "tasks": [
+    {
+     "type": "round",
+     "title": "Know the round: LLM, RAG and agents depth round",
+     "minutes": 15,
+     "link": "/rounds/ai-depth",
+     "key": "round:ai-depth",
+     "id": "ai-depth"
+    },
+    {
+     "type": "watch",
+     "title": "12-Factor Agents",
+     "minutes": 17,
+     "url": "https://www.youtube.com/watch?v=8kMaTybvDUw",
+     "id": "factors",
+     "key": "aiplan:d26:factors"
+    },
+    {
+     "type": "career",
+     "title": "List 30 target companies with title, link and contact",
+     "minutes": 45,
+     "link": "/ai-career",
+     "id": "targets",
+     "key": "aiplan:d26:targets"
+    },
+    {
+     "type": "dsa",
+     "title": "Binary Tree Level Order Traversal (in Python)",
+     "minutes": 30,
+     "link": "/dsa/trees/binary-tree-level-order-traversal",
+     "key": "dsa:binary-tree-level-order-traversal",
+     "id": "binary-tree-level-order-traversal"
+    },
+    {
+     "type": "recall",
+     "title": "How do you evaluate an agent that can take many valid paths?",
+     "minutes": 5,
+     "key": "qa:aiq-037",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-037",
+     "id": "aiq-037"
+    }
+   ]
+  },
+  {
+   "day": 27,
+   "week": 4,
+   "title": "Build: an agent that acts",
+   "kind": "build",
+   "minutes": 240,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Flagship 2: an agent that acts, in front of Spring Boot",
+     "minutes": 240,
+     "link": "/ai/s4-agents",
+     "key": "ai:s4-agents:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s4-agents-project"
+    }
+   ]
+  },
+  {
+   "day": 28,
+   "week": 4,
+   "title": "Week 4 gate",
+   "kind": "gate",
+   "minutes": 122,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 8 questions aloud",
+     "minutes": 32,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "detail": "Two minutes each. Whatever you miss goes to your revision list.",
+     "key": "aiplan:d28:mock"
+    },
+    {
+     "type": "revise",
+     "title": "Clear the revision list",
+     "minutes": 20,
+     "link": "/revision",
+     "id": "revise",
+     "detail": "Recall first, then look.",
+     "key": "aiplan:d28:revise"
+    },
+    {
+     "type": "gate",
+     "title": "Week 4 gate",
+     "minutes": 25,
+     "link": "/ai/s4-agents",
+     "id": "gate",
+     "detail": "Check each one honestly: Say when you would not build an agent; Write the agent loop from memory; Explain MCP and what it does not do.",
+     "key": "aiplan:d28:gate"
+    },
+    {
+     "type": "revise",
+     "title": "Catch up, or rest",
+     "minutes": 45,
+     "id": "catchup",
+     "detail": "If nothing is open, take the evening off. It's part of the plan.",
+     "key": "aiplan:d28:catchup"
+    }
+   ]
+  },
+  {
+   "day": 29,
+   "week": 5,
+   "title": "Serving",
+   "kind": "study",
+   "minutes": 135,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Serving an AI feature",
+     "minutes": 25,
+     "link": "/ai/s5-production/s5-serving",
+     "key": "ai:s5-serving",
+     "id": "s5-serving"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Token bucket rate limiter",
+     "minutes": 25,
+     "link": "/labs/token-bucket",
+     "key": "lab:token-bucket",
+     "id": "token-bucket"
+    },
+    {
+     "type": "career",
+     "title": "Rewrite your resume for AI backend roles",
+     "minutes": 45,
+     "link": "/guide?section=ai-switch",
+     "id": "resume",
+     "detail": "Result, how, scale. Only numbers you measured.",
+     "key": "aiplan:d29:resume"
+    },
+    {
+     "type": "dsa",
+     "title": "LRU Cache (in Python)",
+     "minutes": 30,
+     "link": "/dsa/linked-list/lru-cache",
+     "key": "dsa:lru-cache",
+     "id": "lru-cache"
+    },
+    {
+     "type": "recall",
+     "title": "How do you defend against prompt injection?",
+     "minutes": 5,
+     "key": "qa:aiq-038",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-038",
+     "id": "aiq-038"
+    },
+    {
+     "type": "recall",
+     "title": "Your RAG product serves 200 companies. How do you make sure none sees another's data?",
+     "minutes": 5,
+     "key": "qa:aiq-039",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-039",
+     "id": "aiq-039"
+    }
+   ]
+  },
+  {
+   "day": 30,
+   "week": 5,
+   "title": "Observability",
+   "kind": "study",
+   "minutes": 100,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Seeing what your AI system does",
+     "minutes": 20,
+     "link": "/ai/s5-production/s5-observability",
+     "key": "ai:s5-observability",
+     "id": "s5-observability"
+    },
+    {
+     "type": "sd",
+     "title": "Observability, SLOs & \"How Do We Know It's Broken?\"",
+     "minutes": 15,
+     "link": "/system-design/senior/observability-slos-at-scale",
+     "key": "sd:observability-slos-at-scale",
+     "id": "observability-slos-at-scale"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply1",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d30:apply1"
+    },
+    {
+     "type": "dsa",
+     "title": "House Robber (in Python)",
+     "minutes": 30,
+     "link": "/dsa/dp-1d/house-robber",
+     "key": "dsa:house-robber",
+     "id": "house-robber"
+    },
+    {
+     "type": "recall",
+     "title": "Users wait 6 seconds for the first word, and then text flows quickly. What's wrong?",
+     "minutes": 5,
+     "key": "qa:aiq-040",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-040",
+     "id": "aiq-040"
+    },
+    {
+     "type": "recall",
+     "title": "Your LLM bill is $40,000 a month and must be halved. What's your plan?",
+     "minutes": 5,
+     "key": "qa:aiq-041",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-041",
+     "id": "aiq-041"
+    }
+   ]
+  },
+  {
+   "day": 31,
+   "week": 5,
+   "title": "Security",
+   "kind": "study",
+   "minutes": 95,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Prompt injection and permissions",
+     "minutes": 30,
+     "link": "/ai/s5-production/s5-security",
+     "key": "ai:s5-security",
+     "id": "s5-security"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: Retrieval that respects permissions",
+     "minutes": 25,
+     "link": "/labs/permission-retrieval",
+     "key": "lab:permission-retrieval",
+     "id": "permission-retrieval"
+    },
+    {
+     "type": "trap",
+     "title": "Hiding forbidden documents from the answer",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-filter-after-generation",
+     "key": "trap:trap-ai-engineering-filter-after-generation",
+     "id": "trap-ai-engineering-filter-after-generation"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply2",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d31:apply2"
+    },
+    {
+     "type": "recall",
+     "title": "At peak you get 429 errors from the provider. What do you do?",
+     "minutes": 5,
+     "key": "qa:aiq-042",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-042",
+     "id": "aiq-042"
+    },
+    {
+     "type": "recall",
+     "title": "Your model provider goes down for two hours. What happens to your product?",
+     "minutes": 5,
+     "key": "qa:aiq-043",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-043",
+     "id": "aiq-043"
+    }
+   ]
+  },
+  {
+   "day": 32,
+   "week": 5,
+   "title": "Shipping with Java",
+   "kind": "study",
+   "minutes": 105,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Shipping it, and your Java edge",
+     "minutes": 25,
+     "link": "/ai/s5-production/s5-ship",
+     "key": "ai:s5-ship",
+     "id": "s5-ship"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: RAG in Spring Boot with Advisors",
+     "minutes": 45,
+     "link": "/ai/m13-spring-ai/m13-rag-advisors",
+     "key": "ai:m13-rag-advisors",
+     "id": "m13-rag-advisors"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply3",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d32:apply3"
+    },
+    {
+     "type": "recall",
+     "title": "What do you log from an AI feature, and what must you not log?",
+     "minutes": 5,
+     "key": "qa:aiq-044",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-044",
+     "id": "aiq-044"
+    },
+    {
+     "type": "recall",
+     "title": "How do you release a prompt change safely?",
+     "minutes": 5,
+     "key": "qa:aiq-045",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-045",
+     "id": "aiq-045"
+    }
+   ]
+  },
+  {
+   "day": 33,
+   "week": 5,
+   "title": "Failure handling",
+   "kind": "study",
+   "minutes": 125,
+   "tasks": [
+    {
+     "type": "sd",
+     "title": "Failure Handling & Resilience Patterns",
+     "minutes": 15,
+     "link": "/system-design/senior/failure-handling-resilience",
+     "key": "sd:failure-handling-resilience",
+     "id": "failure-handling-resilience"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: Spring AI Fundamentals: Setup and ChatClient",
+     "minutes": 50,
+     "link": "/ai/m13-spring-ai/m13-spring-ai-chatclient",
+     "key": "ai:m13-spring-ai-chatclient",
+     "id": "m13-spring-ai-chatclient"
+    },
+    {
+     "type": "dsa",
+     "title": "Coin Change (in Python)",
+     "minutes": 30,
+     "link": "/dsa/dp-1d/coin-change",
+     "key": "dsa:coin-change",
+     "id": "coin-change"
+    },
+    {
+     "type": "career",
+     "title": "Send 3 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply4",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d33:apply4"
+    },
+    {
+     "type": "recall",
+     "title": "You stream answers, but also need to check them for safety. How do both work?",
+     "minutes": 5,
+     "key": "qa:aiq-046",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-046",
+     "id": "aiq-046"
+    }
+   ]
+  },
+  {
+   "day": 34,
+   "week": 5,
+   "title": "Build: deploy and attack",
+   "kind": "build",
+   "minutes": 240,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Deploy it, trace it, attack it",
+     "minutes": 240,
+     "link": "/ai/s5-production",
+     "key": "ai:s5-production:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s5-production-project"
+    }
+   ]
+  },
+  {
+   "day": 35,
+   "week": 5,
+   "title": "Week 5 gate",
+   "kind": "gate",
+   "minutes": 122,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 8 questions aloud",
+     "minutes": 32,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "detail": "Two minutes each. Whatever you miss goes to your revision list.",
+     "key": "aiplan:d35:mock"
+    },
+    {
+     "type": "revise",
+     "title": "Clear the revision list",
+     "minutes": 20,
+     "link": "/revision",
+     "id": "revise",
+     "detail": "Recall first, then look.",
+     "key": "aiplan:d35:revise"
+    },
+    {
+     "type": "gate",
+     "title": "Week 5 gate",
+     "minutes": 25,
+     "link": "/ai/s5-production",
+     "id": "gate",
+     "detail": "Check each one honestly: Explain the lethal trifecta with your own project; Explain slow first token against slow streaming; Ten applications and five messages sent.",
+     "key": "aiplan:d35:gate"
+    },
+    {
+     "type": "revise",
+     "title": "Catch up, or rest",
+     "minutes": 45,
+     "id": "catchup",
+     "detail": "If nothing is open, take the evening off. It's part of the plan.",
+     "key": "aiplan:d35:catchup"
+    }
+   ]
+  },
+  {
+   "day": 36,
+   "week": 6,
+   "title": "The transformer",
+   "kind": "study",
+   "minutes": 126,
+   "tasks": [
+    {
+     "type": "watch",
+     "title": "3Blue1Brown: Attention in transformers",
+     "minutes": 26,
+     "url": "https://www.youtube.com/watch?v=eMlx5fFNoYc",
+     "id": "attention",
+     "detail": "Watch before the lesson.",
+     "key": "aiplan:d36:attention"
+    },
+    {
+     "type": "learn",
+     "title": "The transformer, explained once",
+     "minutes": 35,
+     "link": "/ai/s6-depth/s6-transformer",
+     "key": "ai:s6-transformer",
+     "id": "s6-transformer"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply1",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d36:apply1"
+    },
+    {
+     "type": "dsa",
+     "title": "Lowest Common Ancestor of a Binary Tree (in Python)",
+     "minutes": 30,
+     "link": "/dsa/trees/lowest-common-ancestor-of-a-binary-tree",
+     "key": "dsa:lowest-common-ancestor-of-a-binary-tree",
+     "id": "lowest-common-ancestor-of-a-binary-tree"
+    },
+    {
+     "type": "recall",
+     "title": "Explain self-attention to a backend engineer.",
+     "minutes": 5,
+     "key": "qa:aiq-047",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-047",
+     "id": "aiq-047"
+    },
+    {
+     "type": "recall",
+     "title": "How much memory does the KV cache need for a 70B model at 8K context?",
+     "minutes": 5,
+     "key": "qa:aiq-048",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-048",
+     "id": "aiq-048"
+    }
+   ]
+  },
+  {
+   "day": 37,
+   "week": 6,
+   "title": "Attention in code",
+   "kind": "study",
+   "minutes": 125,
+   "tasks": [
+    {
+     "type": "lab",
+     "title": "Lab: Attention with a causal mask",
+     "minutes": 35,
+     "link": "/labs/attention",
+     "key": "lab:attention",
+     "id": "attention"
+    },
+    {
+     "type": "watch",
+     "title": "Karpathy: Let's build GPT, type along",
+     "minutes": 80,
+     "url": "https://www.youtube.com/watch?v=kCc8FmEb1nY",
+     "id": "gpt",
+     "detail": "1 h 56 min. Do the first 80 minutes and finish it on day 7 if you can.",
+     "key": "aiplan:d37:gpt"
+    },
+    {
+     "type": "recall",
+     "title": "A model serves fine with greedy decoding, but runs out of memory with beam search of 4. Why?",
+     "minutes": 5,
+     "key": "qa:aiq-049",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-049",
+     "id": "aiq-049"
+    },
+    {
+     "type": "recall",
+     "title": "What do you lose by quantising a model to 4 bits?",
+     "minutes": 5,
+     "key": "qa:aiq-050",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-050",
+     "id": "aiq-050"
+    }
+   ]
+  },
+  {
+   "day": 38,
+   "week": 6,
+   "title": "Inference and KV cache",
+   "kind": "study",
+   "minutes": 117,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Inference: speed, memory and the KV cache",
+     "minutes": 30,
+     "link": "/ai/s6-depth/s6-inference",
+     "key": "ai:s6-inference",
+     "id": "s6-inference"
+    },
+    {
+     "type": "lab",
+     "title": "Lab: How many users fit on one GPU?",
+     "minutes": 20,
+     "link": "/labs/kv-cache",
+     "key": "lab:kv-cache",
+     "id": "kv-cache"
+    },
+    {
+     "type": "watch",
+     "title": "Fast LLM serving with vLLM and PagedAttention",
+     "minutes": 32,
+     "url": "https://www.youtube.com/watch?v=5ZlavKF_98U",
+     "id": "vllm",
+     "key": "aiplan:d38:vllm"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply2",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d38:apply2"
+    },
+    {
+     "type": "recall",
+     "title": "Explain LoRA. Why does it work with so few parameters?",
+     "minutes": 5,
+     "key": "qa:aiq-051",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-051",
+     "id": "aiq-051"
+    },
+    {
+     "type": "recall",
+     "title": "You fine-tuned a model and the team wants proof it was worth it. What do you show?",
+     "minutes": 5,
+     "key": "qa:aiq-052",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-052",
+     "id": "aiq-052"
+    }
+   ]
+  },
+  {
+   "day": 39,
+   "week": 6,
+   "title": "Fine-tuning",
+   "kind": "study",
+   "minutes": 109,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Fine-tuning: when, how, and proving it",
+     "minutes": 25,
+     "link": "/ai/s6-depth/s6-finetune",
+     "key": "ai:s6-finetune",
+     "id": "s6-finetune"
+    },
+    {
+     "type": "watch",
+     "title": "LoRA and QLoRA explained",
+     "minutes": 14,
+     "url": "https://www.youtube.com/watch?v=t1caDsMzWBk",
+     "id": "lora",
+     "key": "aiplan:d39:lora"
+    },
+    {
+     "type": "trap",
+     "title": "Fine-tune it on our documents",
+     "minutes": 5,
+     "link": "/traps/trap-ai-engineering-fine-tune-for-facts",
+     "key": "trap:trap-ai-engineering-fine-tune-for-facts",
+     "id": "trap-ai-engineering-fine-tune-for-facts"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply3",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d39:apply3"
+    },
+    {
+     "type": "dsa",
+     "title": "Implement Trie (Prefix Tree) (in Python)",
+     "minutes": 30,
+     "link": "/dsa/tries/implement-trie-prefix-tree",
+     "key": "dsa:implement-trie-prefix-tree",
+     "id": "implement-trie-prefix-tree"
+    },
+    {
+     "type": "recall",
+     "title": "What do temperature and top-p do, and when would you change them?",
+     "minutes": 5,
+     "key": "qa:aiq-053",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-053",
+     "id": "aiq-053"
+    },
+    {
+     "type": "recall",
+     "title": "Explain precision and recall with an example from an AI system.",
+     "minutes": 5,
+     "key": "qa:aiq-054",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-054",
+     "id": "aiq-054"
+    }
+   ]
+  },
+  {
+   "day": 40,
+   "week": 6,
+   "title": "ML basics",
+   "kind": "study",
+   "minutes": 115,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "The machine learning basics they still ask",
+     "minutes": 30,
+     "link": "/ai/s6-depth/s6-ml",
+     "key": "ai:s6-ml",
+     "id": "s6-ml"
+    },
+    {
+     "type": "learn",
+     "title": "Full course: Evaluation Metrics: Beyond Accuracy",
+     "minutes": 50,
+     "link": "/ai/m04-ml-basics/m04-l3-metrics",
+     "key": "ai:m04-l3-metrics",
+     "id": "m04-l3-metrics"
+    },
+    {
+     "type": "dsa",
+     "title": "Network Delay Time (in Python)",
+     "minutes": 30,
+     "link": "/dsa/advanced-graphs/network-delay-time",
+     "key": "dsa:network-delay-time",
+     "id": "network-delay-time"
+    },
+    {
+     "type": "recall",
+     "title": "Why do language models hallucinate, and what actually reduces it?",
+     "minutes": 5,
+     "key": "qa:aiq-055",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-055",
+     "id": "aiq-055"
+    }
+   ]
+  },
+  {
+   "day": 41,
+   "week": 6,
+   "title": "Build: model comparison",
+   "kind": "build",
+   "minutes": 240,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Flagship 3: a measured comparison",
+     "minutes": 240,
+     "link": "/ai/s6-depth",
+     "key": "ai:s6-depth:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s6-depth-project"
+    }
+   ]
+  },
+  {
+   "day": 42,
+   "week": 6,
+   "title": "Week 6 gate",
+   "kind": "gate",
+   "minutes": 130,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 10 questions aloud",
+     "minutes": 40,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "detail": "Two minutes each. Whatever you miss goes to your revision list.",
+     "key": "aiplan:d42:mock"
+    },
+    {
+     "type": "revise",
+     "title": "Clear the revision list",
+     "minutes": 20,
+     "link": "/revision",
+     "id": "revise",
+     "detail": "Recall first, then look.",
+     "key": "aiplan:d42:revise"
+    },
+    {
+     "type": "gate",
+     "title": "Week 6 gate",
+     "minutes": 25,
+     "link": "/ai/s6-depth",
+     "id": "gate",
+     "detail": "Check each one honestly: Write attention with a causal mask from memory; Work out the KV cache of a 70B model on paper; Explain precision and recall with your own judge as the example.",
+     "key": "aiplan:d42:gate"
+    },
+    {
+     "type": "revise",
+     "title": "Catch up, or rest",
+     "minutes": 45,
+     "id": "catchup",
+     "detail": "If nothing is open, take the evening off. It's part of the plan.",
+     "key": "aiplan:d42:catchup"
+    }
+   ]
+  },
+  {
+   "day": 43,
+   "week": 7,
+   "title": "The design round",
+   "kind": "study",
+   "minutes": 110,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "The AI system design round",
+     "minutes": 35,
+     "link": "/ai/s7-design/s7-design",
+     "key": "ai:s7-design",
+     "id": "s7-design"
+    },
+    {
+     "type": "round",
+     "title": "Know the round: AI system design round",
+     "minutes": 15,
+     "link": "/rounds/ai-system-design",
+     "key": "round:ai-system-design",
+     "id": "ai-system-design"
+    },
+    {
+     "type": "sd",
+     "title": "Back-of-the-Envelope Estimation",
+     "minutes": 15,
+     "link": "/system-design/concepts/back-of-envelope",
+     "key": "sd:back-of-envelope",
+     "id": "back-of-envelope"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply1",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d43:apply1"
+    },
+    {
+     "type": "recall",
+     "title": "Design a question-answering assistant over internal documents for 20,000 employees.",
+     "minutes": 10,
+     "key": "qa:aiq-056",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-056",
+     "id": "aiq-056"
+    },
+    {
+     "type": "recall",
+     "title": "Design a customer support assistant that must never leak personal data.",
+     "minutes": 10,
+     "key": "qa:aiq-057",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-057",
+     "id": "aiq-057"
+    }
+   ]
+  },
+  {
+   "day": 44,
+   "week": 7,
+   "title": "Design: documents",
+   "kind": "study",
+   "minutes": 120,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Worked example: Q&A over internal documents",
+     "minutes": 35,
+     "link": "/ai/s7-design/s7-ragdesign",
+     "key": "ai:s7-ragdesign",
+     "id": "s7-ragdesign"
+    },
+    {
+     "type": "sd",
+     "title": "Timed design, aloud: internal document assistant",
+     "minutes": 45,
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-056",
+     "id": "design1",
+     "detail": "Set a 45-minute timer. Compare with the lesson afterwards.",
+     "key": "aiplan:d44:design1"
+    },
+    {
+     "type": "dsa",
+     "title": "Word Break (in Python)",
+     "minutes": 30,
+     "link": "/dsa/dp-1d/word-break",
+     "key": "dsa:word-break",
+     "id": "word-break"
+    },
+    {
+     "type": "recall",
+     "title": "Design an agent that books meetings across several calendars.",
+     "minutes": 10,
+     "key": "qa:aiq-058",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-058",
+     "id": "aiq-058"
+    }
+   ]
+  },
+  {
+   "day": 45,
+   "week": 7,
+   "title": "Design: actions",
+   "kind": "study",
+   "minutes": 120,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Worked example: an agent that takes actions",
+     "minutes": 30,
+     "link": "/ai/s7-design/s7-agentdesign",
+     "key": "ai:s7-agentdesign",
+     "id": "s7-agentdesign"
+    },
+    {
+     "type": "sd",
+     "title": "AI System Design: Production RAG",
+     "minutes": 15,
+     "link": "/system-design/senior/ai-system-design-rag",
+     "key": "sd:ai-system-design-rag",
+     "id": "ai-system-design-rag"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply2",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d45:apply2"
+    },
+    {
+     "type": "dsa",
+     "title": "Task Scheduler (in Python)",
+     "minutes": 30,
+     "link": "/dsa/greedy/task-scheduler",
+     "key": "dsa:task-scheduler",
+     "id": "task-scheduler"
+    },
+    {
+     "type": "recall",
+     "title": "Design an assistant that reviews pull requests.",
+     "minutes": 10,
+     "key": "qa:aiq-059",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-059",
+     "id": "aiq-059"
+    },
+    {
+     "type": "recall",
+     "title": "How would you add LLMs to search in an online shop?",
+     "minutes": 10,
+     "key": "qa:aiq-060",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-060",
+     "id": "aiq-060"
+    }
+   ]
+  },
+  {
+   "day": 46,
+   "week": 7,
+   "title": "Design: privacy and cost",
+   "kind": "study",
+   "minutes": 95,
+   "tasks": [
+    {
+     "type": "sd",
+     "title": "Timed design, aloud: support assistant that can't leak data",
+     "minutes": 45,
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-057",
+     "id": "design2",
+     "key": "aiplan:d46:design2"
+    },
+    {
+     "type": "sd",
+     "title": "Cost & Capacity Planning",
+     "minutes": 15,
+     "link": "/system-design/senior/cost-and-capacity-planning",
+     "key": "sd:cost-and-capacity-planning",
+     "id": "cost-and-capacity-planning"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply3",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d46:apply3"
+    },
+    {
+     "type": "recall",
+     "title": "You inherit a RAG system that users rate 2.8 out of 5. What do you do in the first two weeks?",
+     "minutes": 10,
+     "key": "qa:aiq-061",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-061",
+     "id": "aiq-061"
+    }
+   ]
+  },
+  {
+   "day": 47,
+   "week": 7,
+   "title": "Your story",
+   "kind": "study",
+   "minutes": 115,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Turning projects into proof",
+     "minutes": 30,
+     "link": "/ai/s7-design/s7-story",
+     "key": "ai:s7-story",
+     "id": "s7-story"
+    },
+    {
+     "type": "round",
+     "title": "Know the round: Take-home or project deep-dive",
+     "minutes": 15,
+     "link": "/rounds/ai-take-home",
+     "key": "round:ai-take-home",
+     "id": "ai-take-home"
+    },
+    {
+     "type": "career",
+     "title": "Record your two-minute project story and cut it",
+     "minutes": 30,
+     "link": "/ai/s7-design/s7-story",
+     "id": "story",
+     "key": "aiplan:d47:story"
+    },
+    {
+     "type": "dsa",
+     "title": "Meeting Rooms II (in Python)",
+     "minutes": 30,
+     "link": "/dsa/intervals/meeting-rooms-ii",
+     "key": "dsa:meeting-rooms-ii",
+     "id": "meeting-rooms-ii"
+    },
+    {
+     "type": "recall",
+     "title": "Design an insurance claims assistant that processes 50,000 claims a day with a cost limit of ₹2 per claim.",
+     "minutes": 10,
+     "key": "qa:aiq-062",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-062",
+     "id": "aiq-062"
+    }
+   ]
+  },
+  {
+   "day": 48,
+   "week": 7,
+   "title": "Build: portfolio",
+   "kind": "build",
+   "minutes": 240,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Two design documents and a portfolio page",
+     "minutes": 240,
+     "link": "/ai/s7-design",
+     "key": "ai:s7-design:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s7-design-project"
+    }
+   ]
+  },
+  {
+   "day": 49,
+   "week": 7,
+   "title": "Week 7 gate",
+   "kind": "gate",
+   "minutes": 130,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 10 questions aloud",
+     "minutes": 40,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "detail": "Two minutes each. Whatever you miss goes to your revision list.",
+     "key": "aiplan:d49:mock"
+    },
+    {
+     "type": "revise",
+     "title": "Clear the revision list",
+     "minutes": 20,
+     "link": "/revision",
+     "id": "revise",
+     "detail": "Recall first, then look.",
+     "key": "aiplan:d49:revise"
+    },
+    {
+     "type": "gate",
+     "title": "Week 7 gate",
+     "minutes": 25,
+     "link": "/ai/s7-design",
+     "id": "gate",
+     "detail": "Check each one honestly: A timed 45-minute design with evals covered before anyone asks; Two-minute project story, recorded and trimmed; Resume with at least three measured bullets.",
+     "key": "aiplan:d49:gate"
+    },
+    {
+     "type": "revise",
+     "title": "Catch up, or rest",
+     "minutes": 45,
+     "id": "catchup",
+     "detail": "If nothing is open, take the evening off. It's part of the plan.",
+     "key": "aiplan:d49:catchup"
+    }
+   ]
+  },
+  {
+   "day": 50,
+   "week": 8,
+   "title": "The loop",
+   "kind": "study",
+   "minutes": 115,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "The interview loop, round by round",
+     "minutes": 25,
+     "link": "/ai/s8-interviews/s8-loop",
+     "key": "ai:s8-loop",
+     "id": "s8-loop"
+    },
+    {
+     "type": "round",
+     "title": "Know the round: AI coding round (Python)",
+     "minutes": 15,
+     "link": "/rounds/ai-python-coding",
+     "key": "round:ai-python-coding",
+     "id": "ai-python-coding"
+    },
+    {
+     "type": "lab",
+     "title": "Redo from a blank page: Retry with backoff and jitter",
+     "minutes": 20,
+     "link": "/labs/retry-backoff",
+     "id": "redo-retry-backoff",
+     "key": "aiplan:d50:redo-retry-backoff"
+    },
+    {
+     "type": "lab",
+     "title": "Redo from a blank page: Chunk text with overlap",
+     "minutes": 20,
+     "link": "/labs/chunker",
+     "id": "redo-chunker",
+     "key": "aiplan:d50:redo-chunker"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply1",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d50:apply1"
+    },
+    {
+     "type": "recall",
+     "title": "Walk me through your most important AI project.",
+     "minutes": 5,
+     "key": "qa:aiq-063",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-063",
+     "id": "aiq-063"
+    },
+    {
+     "type": "recall",
+     "title": "Tell me about an AI feature that failed, or one you decided not to build.",
+     "minutes": 5,
+     "key": "qa:aiq-064",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-064",
+     "id": "aiq-064"
+    }
+   ]
+  },
+  {
+   "day": 51,
+   "week": 8,
+   "title": "Python coding round",
+   "kind": "study",
+   "minutes": 100,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "The Python coding round for AI roles",
+     "minutes": 25,
+     "link": "/ai/s8-interviews/s8-coding",
+     "key": "ai:s8-coding",
+     "id": "s8-coding"
+    },
+    {
+     "type": "lab",
+     "title": "Redo from a blank page: Build an agent loop",
+     "minutes": 20,
+     "link": "/labs/agent-loop",
+     "id": "redo-agent-loop",
+     "key": "aiplan:d51:redo-agent-loop"
+    },
+    {
+     "type": "lab",
+     "title": "Redo from a blank page: Fuse two rankings with RRF",
+     "minutes": 20,
+     "link": "/labs/rrf-fusion",
+     "id": "redo-rrf-fusion",
+     "key": "aiplan:d51:redo-rrf-fusion"
+    },
+    {
+     "type": "dsa",
+     "title": "Longest Increasing Subsequence (in Python)",
+     "minutes": 30,
+     "link": "/dsa/dp-1d/longest-increasing-subsequence",
+     "key": "dsa:longest-increasing-subsequence",
+     "id": "longest-increasing-subsequence"
+    },
+    {
+     "type": "recall",
+     "title": "Why are you moving from Java backend into AI engineering?",
+     "minutes": 5,
+     "key": "qa:aiq-065",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-065",
+     "id": "aiq-065"
+    }
+   ]
+  },
+  {
+   "day": 52,
+   "week": 8,
+   "title": "Applying and offers",
+   "kind": "study",
+   "minutes": 105,
+   "tasks": [
+    {
+     "type": "learn",
+     "title": "Applying, levels and offers",
+     "minutes": 25,
+     "link": "/ai/s8-interviews/s8-offer",
+     "key": "ai:s8-offer",
+     "id": "s8-offer"
+    },
+    {
+     "type": "sd",
+     "title": "Timed design, aloud: a prompt you haven't practised",
+     "minutes": 45,
+     "link": "/core/ai-engineer-interview?view=qa",
+     "id": "design3",
+     "key": "aiplan:d52:design3"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply2",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d52:apply2"
+    },
+    {
+     "type": "recall",
+     "title": "A senior stakeholder wants an AI agent for something a simple rule would solve. What do you do?",
+     "minutes": 5,
+     "key": "qa:aiq-066",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-066",
+     "id": "aiq-066"
+    },
+    {
+     "type": "recall",
+     "title": "How do you estimate an AI project when you don't know if it will work?",
+     "minutes": 5,
+     "key": "qa:aiq-067",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-067",
+     "id": "aiq-067"
+    }
+   ]
+  },
+  {
+   "day": 53,
+   "week": 8,
+   "title": "Mock and redo",
+   "kind": "study",
+   "minutes": 110,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 10 questions aloud",
+     "minutes": 40,
+     "link": "/mock?track=ai",
+     "id": "mock2",
+     "key": "aiplan:d53:mock2"
+    },
+    {
+     "type": "lab",
+     "title": "Redo from a blank page: Is version B really better?",
+     "minutes": 20,
+     "link": "/labs/is-it-better",
+     "id": "redo-is-it-better",
+     "key": "aiplan:d53:redo-is-it-better"
+    },
+    {
+     "type": "lab",
+     "title": "Redo from a blank page: Attention with a causal mask",
+     "minutes": 20,
+     "link": "/labs/attention",
+     "id": "redo-attention",
+     "key": "aiplan:d53:redo-attention"
+    },
+    {
+     "type": "career",
+     "title": "Send 5 tailored applications and 2 messages",
+     "minutes": 25,
+     "link": "/guide?section=ai-switch",
+     "id": "apply3",
+     "detail": "Pick roles you'd really take. Message someone on the team, not HR.",
+     "key": "aiplan:d53:apply3"
+    },
+    {
+     "type": "recall",
+     "title": "How do you keep up in a field that changes every week?",
+     "minutes": 5,
+     "key": "qa:aiq-068",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-068",
+     "id": "aiq-068"
+    }
+   ]
+  },
+  {
+   "day": 54,
+   "week": 8,
+   "title": "Stories and weak spots",
+   "kind": "study",
+   "minutes": 140,
+   "tasks": [
+    {
+     "type": "career",
+     "title": "Prepare three stories: impact, conflict, failure",
+     "minutes": 45,
+     "link": "/guide?section=behavioral",
+     "id": "stories",
+     "key": "aiplan:d54:stories"
+    },
+    {
+     "type": "revise",
+     "title": "Work only on your two weakest topics",
+     "minutes": 60,
+     "link": "/revision",
+     "id": "weak",
+     "key": "aiplan:d54:weak"
+    },
+    {
+     "type": "dsa",
+     "title": "Serialize and Deserialize Binary Tree (in Python)",
+     "minutes": 30,
+     "link": "/dsa/trees/serialize-and-deserialize-binary-tree",
+     "key": "dsa:serialize-and-deserialize-binary-tree",
+     "id": "serialize-and-deserialize-binary-tree"
+    },
+    {
+     "type": "recall",
+     "title": "When would you advise against using an LLM?",
+     "minutes": 5,
+     "key": "qa:aiq-069",
+     "link": "/core/ai-engineer-interview?view=qa&qa=aiq-069",
+     "id": "aiq-069"
+    }
+   ]
+  },
+  {
+   "day": 55,
+   "week": 8,
+   "title": "Full mock loops",
+   "kind": "build",
+   "minutes": 270,
+   "tasks": [
+    {
+     "type": "build",
+     "title": "Build: Two full mock loops",
+     "minutes": 270,
+     "link": "/ai/s8-interviews",
+     "key": "ai:s8-interviews:project",
+     "detail": "Four focused hours. If it isn't finished, use day 7 or trim the scope, but keep the measuring part.",
+     "id": "s8-interviews-project"
+    }
+   ]
+  },
+  {
+   "day": 56,
+   "week": 8,
+   "title": "Final gate",
+   "kind": "gate",
+   "minutes": 100,
+   "tasks": [
+    {
+     "type": "mock",
+     "title": "Mock interview: 10 questions aloud",
+     "minutes": 40,
+     "link": "/mock?track=ai",
+     "id": "mock",
+     "key": "aiplan:d56:mock"
+    },
+    {
+     "type": "gate",
+     "title": "Final gate",
+     "minutes": 30,
+     "link": "/ai/s8-interviews",
+     "id": "gate",
+     "detail": "Check each one honestly: Nail 8 of 10 in a mock with the AI engineer subject; Two full loops recorded; At least 40 applications sent in total.",
+     "key": "aiplan:d56:gate"
+    },
+    {
+     "type": "career",
+     "title": "Plan the next four weeks",
+     "minutes": 30,
+     "link": "/ai-career",
+     "id": "next",
+     "detail": "Keep 15 applications and 10 messages a week, one mock, and one improvement to a project. Offers often take longer than the study did.",
+     "key": "aiplan:d56:next"
+    }
+   ]
+  }
+ ]
+}

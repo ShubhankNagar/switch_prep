@@ -1,39 +1,44 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
 import { ProgressService } from '../core/progress.service';
 import { DoneToggle, ProgressBar, ReviseToggle } from '../shared/ui';
+import { PageHead } from '../shared/page-head';
 
 @Component({
   selector: 'app-dsa',
-  imports: [RouterLink, FormsModule, ProgressBar, DoneToggle, ReviseToggle],
+  imports: [RouterLink, FormsModule, ProgressBar, DoneToggle, ReviseToggle, PageHead],
   template: `
-    <h1>DSA problems</h1>
-    <p class="muted">{{ total() }} hand-picked problems in {{ patterns().length }} patterns (NeetCode 150 / Blind 75 / Striver SDE
-      sheet classics) with approach, Java solution and complexity. Learn a pattern's template first, then solve its problems.
-      Aim: all <b>must-do</b> problems by day 45, the rest by day 60.</p>
-    <div class="row wrap stats-row">
-      <app-progress-bar [done]="solved()" [total]="total()" />
-      <span class="tag easy">Easy {{ solvedBy('Easy') }}/{{ countBy('Easy') }}</span>
-      <span class="tag medium">Medium {{ solvedBy('Medium') }}/{{ countBy('Medium') }}</span>
-      <span class="tag hard">Hard {{ solvedBy('Hard') }}/{{ countBy('Hard') }}</span>
-    </div>
+    <app-page-head art="dsa">
+      <h1>DSA problems</h1>
+      <p class="muted">{{ total() }} hand-picked problems in {{ patterns().length }} patterns (NeetCode 150 / Blind 75 / Striver SDE
+        sheet classics) with approach, Java solution and complexity. Learn a pattern's template first, then solve its problems.
+        Aim: all <b>must-do</b> problems by day 45, the rest by day 60.</p>
+      <div class="row wrap stats-row">
+        <app-progress-bar [done]="solved()" [total]="total()" />
+        <span class="tag easy">Easy {{ solvedBy('Easy') }}/{{ countBy('Easy') }}</span>
+        <span class="tag medium">Medium {{ solvedBy('Medium') }}/{{ countBy('Medium') }}</span>
+        <span class="tag hard">Hard {{ solvedBy('Hard') }}/{{ countBy('Hard') }}</span>
+      </div>
+    </app-page-head>
 
-    <div class="grid three">
+    <h2>Patterns</h2>
+    <nav class="card pattern-list" aria-label="Patterns">
       @for (p of patterns(); track p.id) {
-        <a class="card stat-card" [routerLink]="['/dsa', p.id]">
-          <h3>{{ p.order }}. {{ p.name }}</h3>
-          <app-progress-bar [done]="doneIn(p.problems)" [total]="p.problems.length" />
+        <a [routerLink]="['/dsa', p.id]">
+          <span class="num muted">{{ p.order }}</span><span class="grow">{{ p.name }}</span>
+          <app-progress-bar [done]="doneIn(p.problems)" [total]="p.problems.length" [showLabel]="false" />
+          <span class="count"><b>{{ doneIn(p.problems) }}</b>/{{ p.problems.length }}</span>
         </a>
       }
-    </div>
+    </nav>
 
     <h2 class="section-title">Problems</h2>
     <p class="muted small">Showing the {{ mustCount() }} must-do problems first; the others are optional extra practice.</p>
     <div class="filters">
-      <input type="search" placeholder="Search problems or companies…" [ngModel]="q()" (ngModelChange)="q.set($event)" />
+      <input type="search" placeholder="Search problems or companies…" aria-label="Search problems or companies" [ngModel]="q()" (ngModelChange)="q.set($event)" />
       <select [ngModel]="difficulty()" (ngModelChange)="difficulty.set($event)">
         <option value="">All difficulties</option><option>Easy</option><option>Medium</option><option>Hard</option>
       </select>
@@ -47,14 +52,14 @@ import { DoneToggle, ProgressBar, ReviseToggle } from '../shared/ui';
       </select>
     </div>
     <table class="table">
-      <thead><tr><th></th><th>Problem</th><th>Pattern</th><th>Difficulty</th><th class="hide-sm">Companies</th><th></th></tr></thead>
+      <thead><tr><th></th><th>Problem</th><th class="hide-sm">Pattern</th><th>Difficulty</th><th class="hide-sm">Companies</th><th></th></tr></thead>
       <tbody>
         @for (r of rows(); track r.p.id) {
           <tr [class.done]="progress.isDone(key(r.p.id))">
             <td><app-done-toggle [key]="key(r.p.id)" section="dsa" /></td>
             <td><a [routerLink]="['/dsa', r.patternId, r.p.id]">{{ r.p.title }}</a>
-              @if (r.p.mustDo) { <span class="tag must">must-do</span> }</td>
-            <td class="muted small">{{ r.patternName }}</td>
+              @if (r.p.mustDo && status() !== 'must') { <span class="tag must">must-do</span> }</td>
+            <td class="hide-sm muted small">{{ r.patternName }}</td>
             <td><span class="tag" [class]="'tag ' + r.p.difficulty.toLowerCase()">{{ r.p.difficulty }}</span></td>
             <td class="hide-sm muted small">{{ r.p.companies.slice(0, 4).join(', ') }}</td>
             <td><app-revise-toggle [key]="key(r.p.id)" section="dsa" /></td>
@@ -69,7 +74,7 @@ import { DoneToggle, ProgressBar, ReviseToggle } from '../shared/ui';
 export class DsaPage {
   protected progress = inject(ProgressService);
   private content = inject(ContentService);
-  private res = resource({ loader: () => this.content.dsa() });
+  private res = this.content.use(this.content.dsa);
   protected key = keys.dsa;
 
   protected q = signal('');

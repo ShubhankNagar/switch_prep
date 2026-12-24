@@ -1,8 +1,15 @@
 name: CI
 
 on:
-  push:
   pull_request:
+  push:
+    # main is checked by pages.yml before it deploys
+    branches-ignore: [main]
+  # lets the deploy workflow run the same checks
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
   backend:
@@ -25,10 +32,12 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - run: python3 content-gen/validate_content.py
       - run: npm ci
         working-directory: frontend
-      - run: npx ng build
+      - run: npm audit --omit=dev --audit-level=high
         working-directory: frontend
       - run: npx ng test --watch=false --browsers=ChromeHeadlessCI
         working-directory: frontend
-      - run: python3 content-gen/validate_content.py
+      - run: npm run build
+        working-directory: frontend

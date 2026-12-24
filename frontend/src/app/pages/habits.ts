@@ -4,30 +4,28 @@ import { RouterLink } from '@angular/router';
 import { COMPLETE_DAY_THRESHOLD, HabitService, HabitStatus } from '../core/habit.service';
 import { HabitDef, HabitKind } from '../core/models';
 import { todayIso } from '../core/progress.service';
+import { TrackService } from '../core/track.service';
 import { Icon, habitIcon } from '../shared/icon';
+import { PageHead } from '../shared/page-head';
+import { SegmentRing } from '../shared/ui';
 
 @Component({
   selector: 'app-habits',
-  imports: [Icon, FormsModule, RouterLink],
+  imports: [Icon, FormsModule, RouterLink, PageHead, SegmentRing],
   template: `
-    <h1>Daily routine</h1>
-    <p class="muted">Small daily wins beat weekend marathons. Most habits tick themselves when you complete things
-      on the site; enter the rest here. A day counts toward your streak when you hit
-      {{ threshold }}% of your active habits.</p>
-
-    <section class="hero card routine-hero">
-      <div>
-        <p class="eyebrow">Today · {{ today }}</p>
-        <h2>{{ todayMet() }} of {{ habits.today().statuses.length }} habits done</h2>
-        <div class="pbar big"><div class="pbar-fill" [style.width.%]="scorePct()"></div></div>
-      </div>
+    <app-page-head>
+      <h1>Daily routine</h1>
+      <p class="muted">Small daily wins beat weekend marathons. Most habits tick themselves when you complete things
+        on the site; enter the rest here. A day counts toward your streak when you hit
+        {{ threshold }}% of your active habits.@if (track.isAi()) { During the sprint, targets follow the day's plan. }</p>
       <div class="hero-stats">
         <div><b>{{ habits.streak() }}</b><span>day streak</span></div>
         <div><b>{{ habits.bestStreak() }}</b><span>best streak</span></div>
         <div><b>{{ perfect30() }}</b><span>complete days (30d)</span></div>
         <div><b>{{ hours30() }}</b><span>hours (30d)</span></div>
       </div>
-    </section>
+      <app-segment-ring headArt class="head-ring" [segments]="shares()"><b>{{ todayMet() }}</b><span>of {{ habits.today().statuses.length }} today</span></app-segment-ring>
+    </app-page-head>
 
     <div class="grid two">
       <section class="card">
@@ -59,7 +57,7 @@ import { Icon, habitIcon } from '../shared/icon';
                            (change)="setMinutes($event)" aria-label="Minutes studied today" />
                   }
                   @case ('auto') { <span class="big-tick">@if (s.met) { <app-icon name="check" /> } @else { {{ s.value }}/{{ s.habit.target }} }</span> }
-                  @case ('plan') { <a routerLink="/plan" class="small">{{ s.value }}%</a> }
+                  @case ('plan') { <a [routerLink]="track.isAi() ? '/ai-sprint' : '/plan'" class="small">{{ s.value }}%</a> }
                   @case ('journal') { <span class="big-tick">@if (s.met) { <app-icon name="check" /> }</span> }
                 }
               </div>
@@ -73,12 +71,22 @@ import { Icon, habitIcon } from '../shared/icon';
         </label>
       </section>
 
-      <section class="card">
+      <section class="card timer-card">
         <h2>Focus timer</h2>
+        <div class="dial">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            @for (i of ticks; track i) {
+              <line x1="100" y1="8" x2="100" [attr.y2]="i % 5 ? 20 : 26" [class.lit]="i < litTicks()" [attr.transform]="'rotate(' + i * 6 + ' 100 100)'" />
+            }
+          </svg>
+          <p class="dial-face">
+            @if (habits.timerRunning()) { <b role="timer">{{ clock() }}</b><span>left in this block</span> }
+            @else { <b>{{ studied().value }}</b><span>of {{ studied().target }} min today</span> }
+          </p>
+        </div>
         @if (habits.timerRunning()) {
-          <p class="timer-big">{{ clock() }}</p>
           <p class="muted small">Phone away, one task only. Minutes are logged automatically.</p>
-          <button class="btn" (click)="habits.stopTimer(true)">Stop and log {{ elapsedMin() }} min</button>
+          <div class="row wrap"><button class="btn" (click)="habits.stopTimer(true)">Stop and log {{ elapsedMin() }} min</button></div>
         } @else {
           <p class="muted">Start a block; when it ends the minutes go into today's study time.</p>
           <div class="row wrap">
@@ -100,16 +108,19 @@ import { Icon, habitIcon } from '../shared/icon';
     </div>
 
     <section class="card">
-      <h2>Consistency · last 12 weeks</h2>
+      <div class="consistency">
+      <div>
+      <h2>Last 12 weeks</h2>
       <div class="heatmap">
         @for (d of habits.last84(); track d.date) {
           <span class="cell" [attr.data-l]="level(d.score, d.statuses.length)"
                 [class.complete-day]="d.complete" [title]="d.date + ': ' + pct(d.score) + '% of habits'"></span>
         }
       </div>
-      <p class="muted small">Darker = more habits met. Outlined squares are complete days (≥ {{ threshold }}%).</p>
-
-      <h3 class="section-title">Last 7 days</h3>
+      <p class="muted small">Stronger green means more habits met. Outlined squares are complete days (≥ {{ threshold }}%).</p>
+      </div>
+      <div>
+      <h2>Last 7 days</h2>
       <div class="table-wrap">
         <table class="table habit-table">
           <thead>
@@ -133,6 +144,8 @@ import { Icon, habitIcon } from '../shared/icon';
               <td></td><td></td></tr>
           </tbody>
         </table>
+      </div>
+      </div>
       </div>
       @if (journalEntries().length) {
         <h3 class="section-title">Learning journal</h3>
@@ -187,6 +200,7 @@ import { Icon, habitIcon } from '../shared/icon';
 export class HabitsPage {
   protected habitIcon = habitIcon;
   protected habits = inject(HabitService);
+  protected track = inject(TrackService);
   protected today = todayIso();
   protected threshold = Math.round(COMPLETE_DAY_THRESHOLD * 100);
   protected editing = signal(false);
@@ -196,7 +210,16 @@ export class HabitsPage {
   newTarget = 1;
 
   protected todayMet = computed(() => this.habits.today().statuses.filter(s => s.met).length);
-  protected scorePct = computed(() => Math.round(this.habits.today().score * 100));
+  protected shares = computed(() => this.habits.today().statuses.map(s => s.met ? 1 : s.pct / 100));
+  protected ticks = Array.from({ length: 60 }, (_, i) => i);
+  /** Minutes studied today against the focus habit's target. */
+  protected studied = computed(() => ({
+    value: this.habits.log(this.today).minutes,
+    target: this.habits.habits().find(h => h.kind === 'minutes')?.target ?? 120,
+  }));
+  /** The dial counts a running block down; at rest it shows how much of today's study time is done. */
+  protected litTicks = computed(() => Math.round(60 * (this.habits.timerRunning()
+    ? this.habits.timerRemaining() / this.habits.timerTotal() : Math.min(1, this.studied().value / this.studied().target))));
   protected last7 = computed(() => this.habits.last84().slice(-7));
   protected perfect30 = computed(() => this.habits.last84().slice(-30).filter(d => d.complete).length);
   protected hours30 = computed(() => Math.round(this.habits.last84().slice(-30).reduce((s, d) => s + d.minutes, 0) / 6) / 10);

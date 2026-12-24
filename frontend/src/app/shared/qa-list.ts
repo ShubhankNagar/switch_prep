@@ -1,16 +1,17 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
 import { QA, subjectOfQa } from '../core/models';
 import { ProgressService } from '../core/progress.service';
+import { Icon } from './icon';
 import { MarkdownPipe } from './markdown.pipe';
 import { DoneToggle, ReviseToggle } from './ui';
 
 /** Expandable question/answer list. With trackKeys, each question has "I know this" + revise toggles. */
 @Component({
   selector: 'app-qa-list',
-  imports: [RouterLink, MarkdownPipe, DoneToggle, ReviseToggle],
+  imports: [Icon, RouterLink, MarkdownPipe, DoneToggle, ReviseToggle],
   template: `
     @if (items().length > 3) {
       <div class="row wrap">
@@ -22,24 +23,24 @@ import { DoneToggle, ReviseToggle } from './ui';
         <div class="qa card" [id]="'item-' + id(item)" [class.open]="isOpen(item)" [class.done]="trackKeys() && progress.isDone(k(item))">
           <div class="qa-q" (click)="toggle(item)" role="button" tabindex="0" [attr.aria-expanded]="isOpen(item)"
                (keydown.enter)="toggle(item)" (keydown.space)="$event.preventDefault(); toggle(item)">
-            <span class="chev" aria-hidden="true">{{ isOpen(item) ? '▾' : '▸' }}</span>
+            <app-icon name="chevron" class="chev" />
             <span class="grow">{{ item.q }}</span>
             @if (isCore(item)) { <span class="tag must">core</span> }
             @if (item.level) { <span class="tag" [class]="'tag lvl-' + item.level.toLowerCase()">{{ item.level }}</span> }
             @for (c of item.askedAt ?? []; track c) { <span class="tag company">{{ c }}</span> }
           </div>
-          @if (isOpen(item)) {
+          <!-- answers stay in the page while closed, so the browser's find and search engines can read them -->
+          <div [hidden]="!isOpen(item)">
             @if (dupOf(item); as main) {
               <p class="dup-note">Same question as in
-                <a [routerLink]="['/core', subjectOf(main)]" [queryParams]="{ view: 'qa', qa: main }">{{ subjectName(main) }}</a>,
+                <a [routerLink]="['/core', subjectOf(main), 'questions']" [queryParams]="{ qa: main }">{{ subjectName(main) }}</a>,
                 which is the copy to study. The answer below is kept for reference.</p>
             }
             @if (short(item); as s) {
               <div class="say-first"><span class="say-label">Say this first</span>{{ s }}</div>
-              @if (fullOpen().has(id(item))) {
-                <div class="qa-a md" [innerHTML]="item.a | md"></div>
-              } @else {
-                <button class="link more-link" (click)="showFull(item)">Full answer: how it works, examples, trade-offs ▾</button>
+              <div class="qa-a md" [innerHTML]="item.a | md" [hidden]="!fullOpen().has(id(item))"></div>
+              @if (!fullOpen().has(id(item))) {
+                <button class="link more-link" (click)="showFull(item)">Full answer: how it works, examples, trade-offs</button>
               }
             } @else {
               <div class="qa-a md" [innerHTML]="item.a | md"></div>
@@ -50,7 +51,7 @@ import { DoneToggle, ReviseToggle } from './ui';
                 <app-revise-toggle [key]="k(item)" [section]="section()" [label]="true" />
               </div>
             }
-          }
+          </div>
         </div>
       } @empty {
         <p class="muted">No questions match.</p>
@@ -70,7 +71,7 @@ export class QaList {
 
   private open = signal<Set<string>>(new Set());
   private content = inject(ContentService);
-  private coaching = resource({ loader: () => this.content.coreCoaching() });
+  private coaching = this.content.use(this.content.coreCoaching);
   allOpen = computed(() => this.items().length > 0 && this.items().every(i => this.open().has(this.id(i))));
 
   constructor() {

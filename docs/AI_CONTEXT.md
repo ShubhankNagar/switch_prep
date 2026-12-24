@@ -5,7 +5,7 @@ lives, the contracts you must not break, and the state of the work to take it pu
 `CLAUDE.md` (conventions), `docs/ARCHITECTURE.md`, `docs/CONTENT.md` (JSON schemas), `docs/API.md`,
 `docs/DEPLOYMENT.md` (settings) and `docs/PRODUCTION_PLAN.md` (go-live runbook).
 
-Last verified against the code: 2026-10-28, fork `main` (`5588de5`, merge of `feat/shubhank`). Live since 2026-10-28.
+Last verified against the code: 2026-12-24 (AI engineer track added on `feat/shubhank`, on top of `6642430`). Live since 2026-10-28.
 
 ## 1. Why it exists
 
@@ -20,8 +20,12 @@ days, at the senior (SDE-2) bar of 2026-27 interview loops. Three ideas drive ev
 3. **Consistency is tracked.** Done/revise flags, notes, quiz scores, streaks and a daily-routine (habit) tracker
    show exactly where the learner stands.
 
-After day 60 comes a 14-day "final round" of real reported interview questions. A 14-module AI engineer course is an
-optional parallel track.
+After day 60 comes a 14-day "final round" of real reported interview questions.
+
+**Two tracks.** The dashboard asks which job the learner prepares for. *Java backend* is the plan above and the default.
+*AI engineer* is a 56-day sprint (or 28 days at double pace) of short lessons, Python labs, interview questions, weekly
+builds and gates, with a job market page. The older 14-module AI course stays as optional depth. Both tracks share one
+progress store and the same DSA, design, core, traps and rounds pages.
 
 ## 2. Repository facts
 
@@ -36,29 +40,37 @@ optional parallel track.
 ## 3. Stack and layout
 
 ```
-frontend/                 Angular 20, standalone components, signals, hash routing, no NgRx, no UI library
-  public/content/*.json   19 files, ALL study content (static, fetched on first use, cached in memory), plus
+frontend/                 Angular 20, standalone components, signals, prerendered pages (real URLs), no NgRx, no UI library
+  public/content/*.json   30 files, ALL study content (static, fetched on first use, cached in memory), plus
                           catalog.json: a ~70 KB (gzip) index of every item, so the dashboard, revision list and
                           search do not download the 1.6 MB of content; learn-dsa.json and learn-core.json:
-                          coaching overlays keyed by id (content-gen/learn_*.py, build_learn.py)
+                          coaching overlays keyed by id (content-gen/learn_*.py, build_learn.py);
+                          outline.json: names and addresses of chapters, topics, lessons + counts
   public/config.js        runtime settings: API address + Google client ID (Pages workflow overwrites it)
-  public/privacy.html     static privacy page (linked from the Account page and Google's consent screen)
+  public/py-worker.js     Python labs: Pyodide from the jsDelivr CDN in a web worker, each test in its own namespace
+  public/privacy.html     redirect to /privacy/ (Google's consent screen links here)
+  public/og, icons        share cards and app icons, drawn by scripts/share-images.mjs
+  scripts/postbuild.mjs   shells for personal pages, 404, sitemap, CSP, service worker list (see ARCHITECTURE.md)
   src/app/core/           models.ts (types) · content.service.ts (load + merge split files)
                           catalog.service.ts (keys.* = progress-key contract, flat catalog)
                           progress.service.ts (state, per-user localStorage copy, sync queue, auth, export/import)
                           habit.service.ts (daily routine, auto habits, focus timer, its own copy + queue)
                           api.config.ts (API_BASE, GOOGLE_CLIENT_ID) · auth.interceptor.ts (Bearer token)
                           google-identity.ts (Sign in with Google button) · sync.spec.ts (11 sync tests)
+                          track.service.ts (Java or AI track, sprint day and pace) · python.service.ts (runs labs, 10 s limit)
   src/app/shared/         markdown.pipe.ts (marked + highlight.js) · quiz.ts · qa-list.ts · trap-card.ts · ui.ts
-  src/app/pages/          23 route components, inline templates; all CSS is global in src/styles.scss
+                          page-head.ts (section page header + its drawing, one per area, built in code)
+                          task-list.ts (a day's tasks: dashboard, plan, sprint) · ai-widgets.ts (7 explainers used inside lessons)
+  src/app/pages/          page components, one file per route, inline templates; all CSS is global in src/styles.scss
 backend/                  Spring Boot 3.5.6, Java 21, package-by-feature under com.switchprep
   auth/ user/ progress/ quiz/ stats/ habit/ config/ common/     no Lombok, records for DTOs
-  src/test/...                                                  25 tests: ApiFlowTest (flows), PublicDeploymentRulesTest
+  src/test/...                                                  35 tests: ApiFlowTest (flows), SiteTest, RateLimitTest, PublicDeploymentRulesTest
                                                                 (prod switches + per-account caps),
                                                                 NimbusGoogleTokenVerifierTest (real token check)
-content-gen/              141 Python generators + validate_content.py + RESEARCH_2026.md
+content-gen/              166 Python generators + validate_content.py + RESEARCH_2026.md
 docs/                     ARCHITECTURE, CONTENT, API, DEPLOYMENT, this file, PRODUCTION_PLAN
-.github/workflows/        ci.yml (mvn test, ng build, ng test, validate content) · pages.yml (site to GitHub Pages on main)
+.github/workflows/        ci.yml (mvn test, build, ng test, validate content, npm audit) · pages.yml (same checks, then the
+                          site to GitHub Pages on main, then a check of the live site)
 Dockerfile                3-stage: builds Angular, packs it into the Spring Boot jar, runs on :8080
 Dockerfile.api            API only, sized for a 512 MB host · render.yaml (Render Blueprint for it)
 docker-compose.yml        local MySQL 8.4 only
@@ -96,27 +108,29 @@ queued and sent on reconnect. Details: "Sync" in ARCHITECTURE.md.
 Tables: `app_user`, `item_progress` (unique user_id+item_key), `quiz_attempt`, `activity_day`, `habit_settings`,
 `habit_log`. All user data is small text; there is no content in the database. Per-account caps: `app.limits.*`.
 
-## 5. Content inventory (validator output, 2026-10-13: "All content valid")
+## 5. Content inventory (validator output, 2026-12-24: "All content valid")
 
 | Area | Count | Files |
 |---|---|---|
 | DSA | 17 patterns, 171 problems (75 must-do), Java solutions | `dsa-part1/2.json` |
 | System design | 22 HLD concepts, 15 HLD case studies, 8 LLD fundamentals, 18 LLD problems, 13 senior topics | `system-design-{hld,lld,senior}.json` |
-| Core subjects | 19 subjects, 166 note chapters, 682 Q&A (11 classic + 8 senior-2027 subjects) | `core-{backend,cs,senior-1,senior-2}.json` |
-| Common traps | 117 | `traps-1/2.json` |
-| Interview rounds | 13 round playbooks + trends | `rounds.json` |
+| Core subjects | 20 subjects, 170 note chapters, 754 Q&A (11 classic + 8 senior-2027 subjects + AI engineer interview) | `core-{backend,cs,senior-1,senior-2,ai}.json` |
+| Common traps | 129 (12 AI engineering) | `traps-1/2/3.json` |
+| Interview rounds | 13 round playbooks + trends, 4 AI rounds | `rounds.json`, `rounds-ai.json` |
 | Final round | 14 days: 280 MCQs, 56 coding, 84 verbal | `final-round-1/2.json` |
 | AI course | 14 modules, 92 lessons, 14 projects | `ai-course-1/2.json` |
-| Plan / focus / guide | 60 days, 411 tasks, ~3.1 h/day / 217 tier-1 + 290 tier-2 items / 9 sections | `plan.json`, `focus.json`, `guide.json` |
+| AI sprint | 8 modules, 32 lessons, 8 projects; 56 days, 253 tasks, 122 hours; 14 labs; job market page | `ai-course-3.json`, `ai-sprint.json`, `ai-labs.json`, `ai-career.json` |
+| Plan / focus / guide | 60 days, 411 tasks, ~3.1 h/day / 217 tier-1 + 290 tier-2 + 66 AI items / 10 sections | `plan.json`, `focus.json`, `guide.json` |
 
 Core set (what the plan schedules and the site shows first; see CONTENT.md): 75 must-do problems, 208 questions,
-87 chapters, 53 design topics. About 1,960 trackable items per user, so one user's progress is at most ~2,000 small rows.
+87 chapters, 53 design topics. About 2,100 trackable items per user, so one user's progress is at most ~2,150 small rows.
 
 ## 6. Contracts you must not break
 
 - **Progress keys** are built only in `catalog.service.ts` (`keys.*`): `plan:d{day}:{taskId}`, `dsa:{id}`, `sd:{id}`,
-  `note:{subject}:{id}`, `qa:{id}`, `fr:{id}`, `ai:{id}`, `ai:{module}:project`, `trap:{id}`, `round:{id}`; quiz keys
-  `final:d{day}` and `ai-quiz:{lessonId}`. They are stored in localStorage and in `item_progress.item_key`. Never
+  `note:{subject}:{id}`, `qa:{id}`, `fr:{id}`, `ai:{id}`, `ai:{module}:project`, `trap:{id}`, `round:{id}`,
+  `lab:{id}`, `aiplan:d{day}:{id}` (sprint tasks without a page of their own), `pref:track|ai-start|ai-pace` (settings kept
+  as notes); quiz keys `final:d{day}`, `ai-quiz:{lessonId}`, `mock:core` and `mock:ai`. They are stored in localStorage and in `item_progress.item_key`. Never
   rename an existing content `id` or key format: it orphans saved progress. System-design ids are unique across all
   groups.
 - **Both storage modes** must keep working for any tracked feature.
@@ -125,7 +139,7 @@ Core set (what the plan schedules and the site shows first; see CONTENT.md): 75 
   and `build_focus.py`.
 - **REST shapes** in `docs/API.md` are used by `progress.service.ts` and `habit.service.ts`; change both sides together
   and add a MockMvc test.
-- Angular: standalone components, signals + `resource()`, `input()` route params, `@if/@for`, CSS variables in
+- Angular: standalone components, signals, `input()` route params, `@if/@for`, CSS variables in
   `styles.scss`. Backend: constructor injection, records, no Lombok.
 - Write original explanations; paraphrase problem statements and link the source.
 
@@ -133,7 +147,7 @@ Core set (what the plan schedules and the site shows first; see CONTENT.md): 75 
 
 ```bash
 cd frontend && npm install && npx ng serve       # http://localhost:4200, proxies /api and /actuator to :8080
-cd frontend && npx ng build                      # must pass with no errors
+cd frontend && npm run build                     # must pass with no errors
 cd frontend && npx ng test --watch=false --browsers=ChromeHeadless
 cd backend && mvn spring-boot:run                # http://localhost:8080, H2 file DB in backend/data/
 cd backend && mvn test

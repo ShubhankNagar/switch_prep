@@ -1,11 +1,12 @@
 import { HttpClient, HttpResponse } from '@angular/common/http';
-import { Injectable, computed, effect, inject, resource, signal, untracked } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { Observable, firstValueFrom } from 'rxjs';
 import { API_BASE } from './api.config';
 import { keys } from './catalog.service';
 import { ContentService } from './content.service';
 import { HabitData, HabitDayLog, HabitDef } from './models';
 import { ProgressService, toIso, todayIso } from './progress.service';
+import { TrackService } from './track.service';
 
 const STORAGE_KEY = 'switchprep.habits.v1';
 
@@ -19,7 +20,7 @@ export const DEFAULT_HABITS: HabitDef[] = [
   { id: 'plan', title: "Finish today's plan tasks", icon: '🗓️', kind: 'plan', target: 100, unit: '%', active: true,
     why: 'The plan is already balanced across DSA, theory and design. Finishing it daily is the whole strategy.' },
   { id: 'dsa', title: 'Solve 2 coding problems', icon: '🧩', kind: 'auto', target: 2, unit: 'problems', active: true,
-    prefixes: ['dsa:', 'fr:'], why: 'Coding fluency decays fast. Two a day keeps patterns warm without burning out.' },
+    prefixes: ['dsa:', 'fr:', 'lab:'], why: 'Coding fluency decays fast. Two a day keeps patterns warm without burning out.' },
   { id: 'learn', title: 'Learn 1 topic deeply', icon: '📖', kind: 'auto', target: 1, unit: 'topic', active: true,
     prefixes: ['note:', 'sd:', 'ai:', 'round:'], why: 'One chapter or design topic a day adds up to the whole syllabus.' },
   { id: 'recall', title: 'Recall 10 interview questions', icon: '🧠', kind: 'auto', target: 10, unit: 'questions',
@@ -35,6 +36,13 @@ export const DEFAULT_HABITS: HabitDef[] = [
     active: true, why: 'Writing one sentence of what you learned makes it stick and shows your progress over time.' },
 ];
 
+/** On the AI sprint these habits follow the day's plan: the title for n scheduled tasks. */
+const SPRINT_TITLES: Record<string, (n: number) => string> = {
+  dsa: n => `Solve ${n} coding ${n === 1 ? 'task' : 'tasks'}`,
+  learn: n => `Study ${n} ${n === 1 ? 'lesson' : 'lessons'}`,
+  recall: n => `Answer ${n} interview ${n === 1 ? 'question' : 'questions'} aloud`,
+  trap: n => `Beat ${n} common ${n === 1 ? 'trap' : 'traps'}`,
+};
 
 export interface HabitStatus { habit: HabitDef; value: number; met: boolean; pct: number; }
 export interface DaySummary { date: string; statuses: HabitStatus[]; score: number; complete: boolean; minutes: number; journal: string; }
@@ -54,7 +62,8 @@ export class HabitService {
   private http = inject(HttpClient);
   private progress = inject(ProgressService);
   private content = inject(ContentService);
-  private planRes = resource({ loader: () => this.content.plan() });
+  private track = inject(TrackService);
+  private planRes = this.content.use(this.content.plan);
 
   readonly habits = signal<HabitDef[]>(DEFAULT_HABITS);
   readonly logs = signal<Record<string, HabitDayLog>>({});
@@ -132,7 +141,30 @@ export class HabitService {
     return this.autoCounts().get(date)?.get(habit.id) ?? 0;
   }
 
+  /** On the sprint from this date on (the days before it keep the Java plan, so the history does not change). */
+  private onSprint(date: string): boolean {
+    const start = this.track.startDate();
+    return this.track.isAi() && !!start && date >= start;
+  }
+
+  /** The habit as it applies on a date: during the sprint, targets come from the day's tasks. Null = not planned that day. */
+  private onDate(habit: HabitDef, date: string): HabitDef | null {
+    if (habit.custom || !this.onSprint(date)) return habit;
+    const tasks = this.track.tasksOn(date);
+    if (!tasks.length) return habit;
+    if (habit.kind === 'minutes') return { ...habit, target: Math.min(habit.target, tasks.reduce((n, t) => n + t.minutes, 0)) };
+    if (habit.id === 'apply') return tasks.some(t => t.type === 'career') ? habit : null;
+    const title = SPRINT_TITLES[habit.id];
+    if (!title) return habit;
+    const n = tasks.filter(t => (habit.prefixes ?? []).some(p => t.key.startsWith(p))).length;
+    return n ? { ...habit, target: n, title: title(n) } : null;
+  }
+
   private planPct(date: string): number {
+    if (this.onSprint(date)) {
+      const keys = this.track.tasksOn(date).filter(t => t.type !== 'revise').map(t => t.key);
+      return keys.length ? Math.round((this.progress.countDone(keys) / keys.length) * 100) : -1;
+    }
     const start = new Date(this.progress.startDate() + 'T00:00:00');
     const day = Math.floor((new Date(date + 'T00:00:00').getTime() - start.getTime()) / 86400000) + 1;
     const planDay = this.planRes.value()?.days.find(d => d.day === day);
@@ -142,7 +174,9 @@ export class HabitService {
     return Math.round((done / tasks.length) * 100);
   }
 
-  status(habit: HabitDef, date: string): HabitStatus | null {
+  status(saved: HabitDef, date: string): HabitStatus | null {
+    const habit = this.onDate(saved, date);
+    if (!habit) return null;
     const log = this.log(date);
     let value: number;
     switch (habit.kind) {
@@ -170,7 +204,7 @@ export class HabitService {
 
   readonly today = computed(() => {
     // read signals that summary() depends on so this recomputes
-    this.progress.items(); this.logs(); this.habits(); this.planRes.value();
+    this.progress.items(); this.logs(); this.habits(); this.planRes.value(); this.track.days();
     return this.summary(todayIso());
   });
 
@@ -187,7 +221,7 @@ export class HabitService {
   }
 
   readonly last84 = computed(() => {
-    this.progress.items(); this.logs(); this.habits(); this.planRes.value(); this.progress.startDate();
+    this.progress.items(); this.logs(); this.habits(); this.planRes.value(); this.progress.startDate(); this.track.days();
     return this.history(84);
   });
 
@@ -406,7 +440,10 @@ export class HabitService {
     try {
       const saved = JSON.parse(json) as HabitDef[];
       const ids = new Set(saved.map(h => h.id));
-      return [...saved, ...DEFAULT_HABITS.filter(h => !ids.has(h.id))];
+      // what a built-in habit counts is not editable, so it follows the current defaults
+      const prefixes = new Map(DEFAULT_HABITS.map(h => [h.id, h.prefixes]));
+      return [...saved.map(h => (h.custom || !prefixes.get(h.id) ? h : { ...h, prefixes: prefixes.get(h.id) })),
+        ...DEFAULT_HABITS.filter(h => !ids.has(h.id))];
     } catch {
       return DEFAULT_HABITS;
     }

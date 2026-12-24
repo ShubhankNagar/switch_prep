@@ -59,7 +59,7 @@ FUNCS = {"list_dir": list_dir, "read_file": read_file, "run_tests": run_tests}
 def agent(goal, max_steps=10):
     messages = [{"role": "user", "content": goal}]
     for step in range(max_steps):
-        r = client.messages.create(model="claude-sonnet-4-5", max_tokens=2000, tools=TOOLS,
+        r = client.messages.create(model="claude-sonnet-5-6", max_tokens=8000, tools=TOOLS,
             system="You are a careful engineering assistant. Investigate with tools before concluding.",
             messages=messages)
         messages.append({"role": "assistant", "content": r.content})
@@ -504,7 +504,7 @@ def get_order_status(order_id: str) -> str:
     return {"A123": "shipped, ETA 2026-10-12"}.get(order_id, "not found")
 
 tools = [get_order_status]
-model = ChatAnthropic(model="claude-sonnet-4-5").bind_tools(tools)
+model = ChatAnthropic(model="claude-sonnet-5-6").bind_tools(tools)
 
 class State(TypedDict):
     messages: Annotated[list, add_messages]

@@ -10,10 +10,16 @@ export const TRAP_AREAS: Record<string, string> = {
   java: 'Core Java', concurrency: 'Concurrency', spring: 'Spring', 'jpa-hibernate': 'JPA / Hibernate', sql: 'SQL',
   dsa: 'DSA & coding', 'system-design': 'System design', 'distributed-systems': 'Distributed systems',
   'api-design': 'API design', 'angular-js': 'Angular & JS', 'os-networking': 'OS & networking', behavioral: 'Behavioral',
+  'ai-engineering': 'AI engineering',
 };
 
 /** Picks a stable "trap of the day": the same unsolved trap all day, a different one tomorrow. */
-export function trapOfTheDay<T extends { id: string }>(traps: T[], isDone: (key: string) => boolean, dateIso: string): T | undefined {
+export function trapOfTheDay<T extends { id: string }>(
+  all: T[], isDone: (key: string) => boolean, dateIso: string, aiTrack = false): T | undefined {
+  // the AI traps come first on the AI track and stay out of the way on the other one
+  const isAi = (t: T) => t.id.startsWith('trap-ai-engineering-');
+  const openAi = aiTrack ? all.filter(t => isAi(t) && !isDone(keys.trap(t.id))) : [];
+  const traps = openAi.length ? openAi : all.filter(t => !isAi(t));
   const open = traps.filter(t => !isDone(keys.trap(t.id)));
   const pool = open.length ? open : traps;
   if (!pool.length) return undefined;
@@ -37,7 +43,7 @@ export function trapOfTheDay<T extends { id: string }>(traps: T[], isDone: (key:
         <span class="spacer"></span>
         <app-revise-toggle [key]="key()" section="traps" />
       </div>
-      <h3>{{ t.title }}</h3>
+      @if (page()) { <h1>{{ t.title }}</h1> } @else { <h3>{{ t.title }}</h3> }
       <div class="md" [innerHTML]="t.prompt | md"></div>
 
       @if (t.options) {
@@ -57,8 +63,7 @@ export function trapOfTheDay<T extends { id: string }>(traps: T[], isDone: (key:
         <button class="btn primary" (click)="revealed.set(true)">I have my answer, reveal</button>
       }
 
-      @if (revealed()) {
-        <div class="trap-reveal">
+        <div class="trap-reveal" [hidden]="!revealed()">
           @if (t.options && picked() !== null) {
             <p class="verdict" [class.good]="picked() === t.answer">
               <app-icon [name]="picked() === t.answer ? 'check' : 'x'" />{{ picked() === t.answer ? 'You avoided the trap' : 'You fell for it, like most people' }}</p>
@@ -78,13 +83,14 @@ export function trapOfTheDay<T extends { id: string }>(traps: T[], isDone: (key:
             }
           </div>
         </div>
-      }
     </div>
   `,
 })
 export class TrapCard {
   protected progress = inject(ProgressService);
   trap = input.required<Trap>();
+  /** On the trap's own page its title is the page heading. */
+  page = input(false);
   protected key = computed(() => keys.trap(this.trap().id));
   protected done = computed(() => this.progress.isDone(this.key()));
   protected picked = signal<number | null>(null);

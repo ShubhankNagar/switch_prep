@@ -1,21 +1,25 @@
-import { Component, computed, inject, resource, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { CatalogEntry, CatalogService } from '../core/catalog.service';
+import { ContentService } from '../core/content.service';
+import { CatalogEntry } from '../core/models';
 import { ProgressService } from '../core/progress.service';
 import { REVIEW_AFTER_DAYS, daysSince, isDue } from '../core/review';
 import { DoneToggle, LinkPipe, ReviseToggle } from '../shared/ui';
+import { PageHead } from '../shared/page-head';
 
 type View = 'due' | 'revise' | 'notes';
 
 @Component({
   selector: 'app-revision',
-  imports: [RouterLink, DoneToggle, ReviseToggle, LinkPipe],
+  imports: [RouterLink, DoneToggle, ReviseToggle, LinkPipe, PageHead],
   template: `
-    <h1>Revision list</h1>
-    <p class="muted">Everything you starred as "revise later", plus anything with a personal note. Re-solve DSA problems
-      from scratch without looking at your old code. Spaced repetition beats re-reading: open each item from
-      <b>Due now</b>, recall it, then press <b>Reviewed</b> and it comes back in {{ reviewDays }} days. Press
-      <b>Mastered</b> once you no longer need it.</p>
+    <app-page-head art="review">
+      <h1>Revision list</h1>
+      <p class="muted">Everything you starred as "revise later", plus anything with a personal note. Re-solve DSA problems
+        from scratch without looking at your old code. Spaced repetition beats re-reading: open each item from
+        <b>Due now</b>, recall it, then press <b>Reviewed</b> and it comes back in {{ reviewDays }} days. Press
+        <b>Mastered</b> once you no longer need it.</p>
+    </app-page-head>
     <div class="tabs" role="tablist">
       <button role="tab" [attr.aria-selected]="view() === 'due'" [class.active]="view() === 'due'" (click)="view.set('due')">
         Due now ({{ due().length }})</button>
@@ -68,8 +72,8 @@ type View = 'due' | 'revise' | 'notes';
 })
 export class RevisionPage {
   protected progress = inject(ProgressService);
-  private catalog = inject(CatalogService);
-  protected res = resource({ loader: () => this.catalog.all() });
+  private content = inject(ContentService);
+  protected res = this.content.use(this.content.catalog);
   protected view = signal<View>('due');
   protected reviewDays = REVIEW_AFTER_DAYS;
 

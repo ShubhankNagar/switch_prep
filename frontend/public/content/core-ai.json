@@ -1,0 +1,762 @@
+{
+ "subjects": [
+  {
+   "id": "ai-engineer-interview",
+   "name": "AI Engineer Interview",
+   "order": 30,
+   "icon": "🧠",
+   "description": "The questions AI engineer loops keep asking, from tokens to system design. Each has an opening line, a full answer, the trap and the likely follow-up.",
+   "notes": [
+    {
+     "id": "answer-shape",
+     "title": "How to answer AI questions",
+     "content": "Almost every strong answer has the same four parts. Practise until they come without thinking.\n\n1. **Position.** One sentence. \"I'd use hybrid search with a reranker.\"\n2. **Reason.** Why it fits *this* case. \"Users search by part number, and embeddings can't see those.\"\n3. **Cost.** What you give up. \"It adds around 100 to 200 ms and one more thing to run.\"\n4. **Proof.** How you'd check. \"I'd compare recall@5 on 100 labelled questions before and after.\"\n\n**Sentences that signal experience**\n\n- \"Before I change anything, I'd find out which stage failed.\"\n- \"How often does this happen? One example isn't a trend.\"\n- \"On 100 cases, that difference is inside the noise.\"\n- \"The model may suggest it. Code decides.\"\n- \"I haven't used that. I'd expect it to work like X, and I'd check by doing Y.\"\n\n**Sentences that hurt**\n\n- \"We tested it and it looked good.\"\n- \"I'd use a better model.\"\n- \"I'd add guardrails\", with nothing after it.\n- \"The framework handles that.\""
+    },
+    {
+     "id": "numbers",
+     "title": "Numbers worth knowing",
+     "content": "| What | Number |\n|---|---|\n| 1 token | about 4 characters or ¾ of an English word |\n| Output against input price | about 5 to 1 |\n| Cached input | a tenth of the normal price or less |\n| Batch processing | about half price |\n| 1M vectors × 1,024 dimensions, float32 | about 4 GB |\n| 1 day | 86,400 seconds, so 100K requests a day is about 1.2 a second |\n| Rerank 50 passages | roughly 50 to 300 ms |\n| RRF constant | 60 |\n| Chunk size to start with | 300 to 600 tokens, 10 to 20% overlap |\n| 95% per step, 20 steps | 36% succeed |\n| 75% per try, three in a row | 42% |\n| 80 of 100 correct | true rate plausibly 71 to 87% |\n| Detect 80% against 85% | about 900 cases for each version |\n| KV cache, Llama 3 70B | 320 KB per token, 2.5 GiB at 8K |\n| LoRA, 4096 × 4096, rank 16 | 131K trained numbers, not 16.8M |\n| Contextual retrieval (Anthropic's test) | 49% fewer failed searches, 67% with reranking |\n\nPrices and speeds change. Say \"roughly\", and offer to check."
+    },
+    {
+     "id": "glossary",
+     "title": "Thirty terms in one line each",
+     "content": "**Models:** *Token*: the piece of text a model reads and writes. *Context window*: everything it can see in one call. *Logits*: raw scores before softmax. *Top-p*: keep the smallest set of tokens adding up to p. *Hallucination*: likely-sounding text with no support.\n\n**Retrieval:** *Embedding*: text as a point in space. *HNSW*: a graph for finding near neighbours quickly. *BM25*: keyword ranking that rewards rare words. *RRF*: merging lists by rank. *Cross-encoder*: a model that scores a question and passage together. *Recall@k*: share of right passages in the first k. *MRR*: average of 1 / rank of the first hit.\n\n**Evals:** *Trace*: the full record of one request. *Golden set*: fixed cases with known outcomes. *Faithfulness*: every claim supported by the sources. *TNR*: share of bad answers the judge catches. *Shadow mode*: decide but don't act. *Canary*: a small share of live traffic.\n\n**Agents:** *Tool call*: the model asks, your code runs. *MCP*: a standard way to offer tools and data. *Compaction*: summarising old context. *Idempotency key*: makes a repeat harmless. *Lethal trifecta*: private data, untrusted content and a way out.\n\n**Inference and training:** *Prefill*: reading the prompt. *Decode*: writing tokens. *KV cache*: stored keys and values. *Continuous batching*: requests join and leave at every step. *Quantisation*: fewer bits per weight. *LoRA*: training a small add-on. *DPO*: learning from preferred against rejected answers."
+    },
+    {
+     "id": "night-before",
+     "title": "The night before",
+     "content": "**One hour, no new topics**\n\n- 10 min: your two-minute project story, aloud, twice.\n- 10 min: your own numbers. Cases, pass rate before and after, cost per request, p95.\n- 15 min: your failure table. The top three, and what you did.\n- 10 min: the numbers page in this section.\n- 10 min: the company. What do they sell, and where would AI fail there?\n- 5 min: three questions for them.\n\n**Good questions to ask**\n\n- \"How do you decide that a change to the AI is safe to release?\"\n- \"What was the last thing that went wrong in production, and how did you notice?\"\n- \"Who owns the quality of the answers?\"\n- \"What would make you say, in six months, that this hire was right?\"\n\nIf nobody can answer the first two, you've learned something important about the job.\n\n**During the interview**\n\n- Ask before you design. Two questions are enough.\n- If you're stuck, say what you know, what you don't, and how you'd find out.\n- Keep a pen ready. Write down every question. They're your best study material for the next one."
+    }
+   ],
+   "qa": [
+    {
+     "id": "aiq-001",
+     "q": "What happens between sending a prompt and seeing the answer?",
+     "a": "- Tokenise the input. The model reads all of it in one pass (**prefill**), which sets the time to first token.\n- Then it writes one token at a time (**decode**), reusing stored keys and values for earlier tokens.\n- It ends on a stop token, a token limit, a tool request or a refusal. Code must check which.\n- Nothing is remembered afterwards. The next call sends the history again.\n\n**The trap:** Saying the model 'looks up' an answer. It predicts likely text, which is why missing facts turn into inventions.\n\n**Likely follow-up:** Why is the first token slow and the rest fast? Prefill reads the whole prompt; decode only adds one token at a time.",
+     "level": "Basic",
+     "tags": [
+      "llm"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-002",
+     "q": "Your prompt says 'return only JSON' and temperature is 0, yet json.loads crashes about once in 500 calls. Why, and what do you do?",
+     "a": "- Usual causes: code fences, a sentence before the object, an answer cut off at the token limit, unescaped quotes.\n- First check the stop reason. A truncated answer needs a higher limit, not a parser.\n- Use the provider's structured output so only tokens that fit the schema can be generated.\n- Validate meaning as well: enums, ranges, and whether quoted evidence exists in the source.\n- If it still fails, retry once with the error text, then send it to a queue for a person.\n\n**The trap:** Fixing it with a regular expression. It works on today's failure and hides the next one.\n\n**Likely follow-up:** The JSON is always valid now, but 3% of amounts are wrong. What next? Rules about meaning, such as line items adding up to the total.",
+     "level": "Intermediate",
+     "tags": [
+      "structured-output"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-003",
+     "q": "Which costs more: 1,000 tokens in and 1,000 out, or 2,000 in and 100 out?",
+     "a": "- At a 1:5 price ratio: 1,000 + 5,000 = 6,000 units, against 2,000 + 500 = 2,500.\n- It is slower too, because output is written one token at a time.\n- So the first cost lever is often a shorter answer, not a shorter prompt.\n- Caching changes the sum again: repeated input can cost a tenth or less of the normal price.\n\n**The trap:** Optimising the prompt length because it's visible, while the model writes 800 words nobody reads.\n\n**Likely follow-up:** How would you cut output tokens without losing quality? Ask for the decision and one reason, use a schema, and measure on the eval set.",
+     "level": "Intermediate",
+     "tags": [
+      "cost"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-004",
+     "q": "You put 60 documents in the context and the model misses a fact in document 31. It fits in the window. What's going on?",
+     "a": "- This is known as 'lost in the middle', and it has been measured on many models.\n- Retrieve and rerank down to the few passages that matter. That fixes quality, cost and latency together.\n- Put documents first and the question last.\n- If all of it is truly needed, process each document separately and combine the notes.\n- Test it: move the same fact to different positions and plot accuracy.\n\n**The trap:** Reaching for a larger context window. It makes the haystack bigger.\n\n**Likely follow-up:** When would you still use long context over retrieval? One long document that must be reasoned over as a whole, such as a contract.",
+     "level": "Intermediate",
+     "tags": [
+      "context"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-005",
+     "q": "Your prompt cache hit rate dropped from 80% to zero after a small release. Where do you look?",
+     "a": "- Compare the raw request bytes from before and after the release.\n- Common causes: a timestamp or user name in the system prompt, tools listed in a different order, JSON keys not sorted, a different model ID.\n- Order the prompt from stable to changing: tools, system text, documents, history, then the new question.\n- Put an alert on the cached share of input tokens so you notice in minutes.\n\n**The trap:** Assuming the provider changed something. It's nearly always a changed prefix.\n\n**Likely follow-up:** Does caching change the answer? No, only cost and time to first token. That's why it's the first lever to pull.",
+     "level": "Advanced",
+     "tags": [
+      "caching",
+      "cost"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-006",
+     "q": "How do you choose few-shot examples, and where do they go?",
+     "a": "- Variety teaches the boundary. Ten easy examples of one class teach the model to always answer that class.\n- Match the real input format, mess included.\n- Place them before the changing input. If examples are chosen per request, they go after the cached part.\n- Never take them from the test set. That leaks the answers.\n- Measure with and without them. On strong models a clear instruction is sometimes enough.\n\n**The trap:** Adding an example for every failure until the prompt has forty of them. Group the failures and rewrite the rule.\n\n**Likely follow-up:** How many do you need? Start with three to five and stop when the eval score stops moving.",
+     "level": "Intermediate",
+     "tags": [
+      "prompting"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-007",
+     "q": "How do you make a call to a model API production-ready?",
+     "a": "- Timeout on every call, and streaming for long answers.\n- Retry 429 and 5xx with exponential backoff and jitter, and respect `retry-after`. Never retry a 400.\n- Cap the total time, not only the number of attempts.\n- Check the stop reason: truncated and refused answers also return HTTP 200.\n- Circuit breaker and fallback, plus an idempotency key when the call leads to an action.\n- Log tokens, latency, model and prompt version.\n\n**The trap:** Stacking your own retries on top of the SDK's. Three times three is nine calls in the middle of an outage.\n\n**Likely follow-up:** What does the user see when all of it fails? A useful fallback, such as plain search results, and an honest message.",
+     "level": "Intermediate",
+     "tags": [
+      "reliability"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-008",
+     "q": "How do you choose a model for a new feature?",
+     "a": "- Start strong. If the best model fails, the problem is the task or the data.\n- Then test cheaper models on the same cases and compare cost per *successful* task.\n- Check the hard limits: latency, context length, languages, data residency, licence.\n- Consider routing: a small model for easy cases and a large one for the rest.\n- Pin the exact version and rerun the evals before any change.\n\n**The trap:** Quoting public leaderboards. They don't contain your task, and your interviewer knows it.\n\n**Likely follow-up:** A new model comes out tomorrow. How long until you know if it's better? With an eval set, an afternoon. That's the reason to have one.",
+     "level": "Intermediate",
+     "tags": [
+      "model-choice"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-009",
+     "q": "When do you use RAG, when long context, and when fine-tuning?",
+     "a": "- **RAG:** many documents, updates, citations, per-user permissions.\n- **Long context:** small total size, or reasoning across a whole text. Costs more per call and is slower.\n- **Fine-tuning:** consistent style or format, or making a small model good at one narrow task.\n- They combine. A tuned small model can still use retrieval.\n- If the answer is a count or a sum, use none of them. Query a database.\n\n**The trap:** Saying you'd fine-tune on company documents so the model 'knows' them. It can't cite, update or respect permissions.\n\n**Likely follow-up:** The documents total 200 pages and rarely change. Still RAG? Maybe not: cached long context could be simpler. I'd compare both on the evals.",
+     "level": "Basic",
+     "tags": [
+      "rag"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-010",
+     "q": "Your RAG bot gives a wrong answer, although the right document exists. Walk me through your debugging.",
+     "a": "- Search the stored chunks for the sentence. Missing or mangled? Fix parsing or chunking.\n- Is it in the top 50? If not, it's a search problem: add keyword search, rewrite the query, check filters.\n- Found at rank 30 but cut at 5? Add a reranker.\n- It was in the prompt and the answer is still wrong? Now look at the prompt, conflicting passages or the model.\n- Then ask how common it is. Measure recall@k on 50 labelled questions before fixing one example.\n\n**The trap:** Changing the prompt or the model first. If the passage never arrived, neither can help.\n\n**Likely follow-up:** Two passages contradict each other. What should happen? Prefer the newest by metadata, show both dates, and tell the user.",
+     "level": "Intermediate",
+     "tags": [
+      "rag",
+      "debugging"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-011",
+     "q": "How do you choose a chunk size?",
+     "a": "- Too small loses the context a sentence needs. Too large blurs several topics into one vector.\n- Structure matters more than size: keep tables, clauses and code blocks whole.\n- Prefix the title and section so that each chunk makes sense alone.\n- Search on small chunks and hand the model the larger parent section.\n- Different document types may need different settings.\n\n**The trap:** Naming one magic number. The interviewer wants to hear how you'd find out.\n\n**Likely follow-up:** How would you chunk a 300-row price table? One row per chunk with the header repeated, or better, load it into SQL.",
+     "level": "Intermediate",
+     "tags": [
+      "chunking"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-012",
+     "q": "Users search for part number KX-2207B and get similar-looking parts. Vector search is working as designed. Explain, and fix it.",
+     "a": "- Codes that differ by one character land almost on top of each other in vector space.\n- BM25 rewards rare exact words, so it finds the code at once.\n- Merge by rank, not by score, because the two scores are on different scales.\n- If codes have a pattern, detect it and look it up directly in the database.\n- Check how the tokenizer splits `KX-2207B`. A bad analyser breaks keyword search too.\n\n**The trap:** Suggesting a better embedding model. It will be slightly better at something it isn't meant for.\n\n**Likely follow-up:** Would fine-tuning the embedding model help? For domain synonyms, yes. For exact identifiers, no.",
+     "level": "Intermediate",
+     "tags": [
+      "hybrid-search"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-013",
+     "q": "What does a reranker add, and what does it cost?",
+     "a": "- The first stage embeds query and passage separately. Fast, but coarse.\n- A cross-encoder scores each pair, so it can only run on 50 to 100 candidates.\n- It fixes ordering. It can't recover a passage that was never retrieved.\n- Expect roughly 50 to 300 ms, depending on model, hardware and passage length.\n- Its score also gives you a threshold for 'I don't know'.\n\n**The trap:** Reranking only the top 5. There's nothing left to reorder.\n\n**Likely follow-up:** Your latency budget is 100 ms in total. What now? A smaller reranker, fewer candidates, or tuning the first stage instead.",
+     "level": "Intermediate",
+     "tags": [
+      "reranking"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-014",
+     "q": "The first question works, but follow-ups like 'and for contractors?' fail. Why?",
+     "a": "- 'And for contractors?' embeds to something vague, so retrieval returns noise.\n- Use a small fast model to produce a standalone question.\n- Log both versions. Bad rewrites are a common hidden failure.\n- Skip the rewrite when the question is already complete, to save time.\n- Evaluate on multi-turn cases, not only single questions.\n\n**The trap:** Sending the whole chat history to the search engine. Old topics pull in the wrong documents.\n\n**Likely follow-up:** The user changes topic mid-chat. How does the rewriter know? Tell it to return the question unchanged when history isn't needed, and test that case.",
+     "level": "Intermediate",
+     "tags": [
+      "rag",
+      "chat"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-015",
+     "q": "'How many contracts expire this quarter?' fails in your RAG system. What do you tell the product owner?",
+     "a": "- No value of top-k turns search into counting.\n- Extract the expiry dates once into a table, with checks, and query that.\n- Route by question type: lookup goes to RAG, counts and sums go to SQL.\n- If a model writes the SQL, give it read-only access, a limited schema, and show the query.\n- Be honest in the interface when a question type isn't supported.\n\n**The trap:** Raising top-k to 500. It costs a lot and still miscounts.\n\n**Likely follow-up:** How do you make sure generated SQL is safe? Read-only role, allowlisted views, row limits, timeouts and row-level security.",
+     "level": "Intermediate",
+     "tags": [
+      "rag"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-016",
+     "q": "How do you get a system to say 'I don't know' at the right time?",
+     "a": "- If the best rerank score is low, don't generate. Offer search results or a contact.\n- Tell the model exactly what to say when the passages don't contain the answer, and include one such example.\n- Verify citations in code: the cited passage must exist and support the claim.\n- Measure both sides: wrong answers given, *and* good answers wrongly refused.\n- Keep 15 to 20% unanswerable questions in the eval set.\n\n**The trap:** Only counting hallucinations. A bot that refuses everything has none.\n\n**Likely follow-up:** Refusals went up from 8% to 25% this week. Good or bad? Unknown until you check whether those questions were answerable.",
+     "level": "Intermediate",
+     "tags": [
+      "hallucination"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-017",
+     "q": "You want to switch to a better embedding model. What's the plan?",
+     "a": "- Store the model name and version with every vector.\n- Re-embed everything into a new index in the background, and send new documents to both.\n- Compare recall@k on the same questions, along with latency and storage.\n- Switch with a flag and keep the old index for a quick rollback.\n- Retune the thresholds: score ranges differ between models.\n\n**The trap:** Re-embedding in place. Search is broken until the job finishes, and there's no way back.\n\n**Likely follow-up:** What does it cost for 5 million chunks of 400 tokens? 2 billion tokens times the price per million. Estimate it before you propose it.",
+     "level": "Intermediate",
+     "tags": [
+      "embeddings"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-018",
+     "q": "pgvector or a dedicated vector database?",
+     "a": "- One transaction covers the document and its vector, so they can't drift apart.\n- It handles millions of vectors on a well-sized machine.\n- Move when you need very large scale, heavy filtered search, or many updates per second, and can show the numbers.\n- Compare total cost, including running one more system.\n- The choice rarely decides quality. Chunking and reranking matter more.\n\n**The trap:** Picking a trendy database before knowing the number of vectors.\n\n**Likely follow-up:** What would make you migrate? p95 latency or recall under real filters missing the target after tuning.",
+     "level": "Intermediate",
+     "tags": [
+      "vector-db"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-019",
+     "q": "A policy was updated yesterday and the bot still quotes the old one. How do you design against that?",
+     "a": "- Use webhooks or change capture, plus a nightly comparison to catch missed events.\n- Give chunks a stable document ID and version. Replace all of a document's chunks together.\n- Handle deletions. A withdrawn document must leave the index and the answer cache.\n- Show the document date in the answer.\n- Monitor index lag: the time from edit to searchable. Alert when it passes the agreed limit.\n\n**The trap:** A nightly rebuild with no deletion handling. Deleted content stays searchable, which can also be a legal problem.\n\n**Likely follow-up:** Both versions are legitimately in force for different regions. Then region is metadata, and it must be a filter.",
+     "level": "Advanced",
+     "tags": [
+      "rag",
+      "freshness"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-020",
+     "q": "How do you know your AI feature works?",
+     "a": "- Start by reading about 100 traces and naming the failures.\n- Build a set of cases by category, including hard and unanswerable ones.\n- Use code checks where possible, a validated judge for the rest, and people to check the judge.\n- Run the set on every change. Report quality, latency and cost together.\n- After launch, sample live traces and add new failures to the set.\n\n**The trap:** 'We tested it and it looked good.' That sentence ends many interviews.\n\n**Likely follow-up:** Give me the number for your last project. Have one ready, with the sample size and what counted as a pass.",
+     "level": "Basic",
+     "tags": [
+      "evals"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-021",
+     "q": "You have no users and no labelled data. How do you start evaluating?",
+     "a": "- List the dimensions that matter, such as user type, topic and difficulty, and combine them.\n- A model can help phrase inputs, but I choose the combinations and check them.\n- Look for existing sources: support tickets, search logs, emails, FAQs.\n- Label 30 to 50 by hand. That's enough to find the big problems.\n- Replace synthetic cases with real ones as soon as there are users.\n\n**The trap:** Generating 1,000 cases with a model and grading them with the same model.\n\n**Likely follow-up:** How do you know your synthetic cases are realistic? Compare them with the first week of real traffic and fix what differs.",
+     "level": "Intermediate",
+     "tags": [
+      "evals"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-022",
+     "q": "Your LLM judge agrees with human labels 91% of the time. Is it good enough?",
+     "a": "- Ask for two rates: how many good answers it passes, and how many bad ones it catches.\n- The second is what a release gate depends on.\n- Check how often two *people* agree. A judge can't be expected to beat that.\n- Tune the judge on one half of the labels and report on the other half.\n- Recheck it when the judge model, the prompt or the kind of traffic changes.\n\n**The trap:** Accepting accuracy on unbalanced data. It's the same mistake as the fraud model that's 99% accurate.\n\n**Likely follow-up:** It catches only 55% of bad answers. What do you do? Read the misses, narrow the question, add examples of them, and test again on held-out labels.",
+     "level": "Advanced",
+     "tags": [
+      "llm-judge"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-023",
+     "q": "Offline evals are flat at 92%, but users are complaining more. What's happening?",
+     "a": "- The mix of questions may have changed: new customers, a new feature, another language.\n- The set may measure the wrong thing, for example correctness when people complain about length or speed.\n- The judge may be missing a new type of failure.\n- Something outside the model may be slow or broken, such as an empty retrieval result.\n- Fix: cluster the complaints, add 20 to 30 cases per cluster, and expect the score to *fall*. That's progress.\n\n**The trap:** Trusting the dashboard over the users.\n\n**Likely follow-up:** How do you prevent this? Refresh the set monthly from live samples and track its overlap with real traffic.",
+     "level": "Advanced",
+     "tags": [
+      "evals"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-024",
+     "q": "The bot got worse this week. Nobody deployed anything. Where do you look?",
+     "a": "- Did a model alias move to a newer version? Pin exact IDs.\n- Were documents re-indexed, changed or deleted?\n- Did the traffic mix shift?\n- Did a tool or API change its response, or start timing out so the context is empty?\n- Rerun the regression set today. If it passes, the inputs changed. If it fails, the system did.\n\n**The trap:** Editing the prompt to compensate before finding the cause.\n\n**Likely follow-up:** What should have told you within an hour? Versions on every trace, and alerts on refusals, empty retrievals and thumbs-down rate.",
+     "level": "Advanced",
+     "tags": [
+      "evals",
+      "debugging"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-025",
+     "q": "Version B scores 83% and A scores 80% on 100 cases. Do you ship B?",
+     "a": "- The 95% interval for 80 out of 100 runs from about 71% to 87%.\n- Compare case by case: 9 fixed and 6 broken is close to a coin toss.\n- Read the 6 that broke. One serious regression can outweigh nine cosmetic fixes.\n- Run each case several times, since outputs vary.\n- Look at latency and cost as well. A tie on quality can still be a win on price.\n\n**The trap:** Announcing a 3-point gain. An experienced interviewer will ask for the interval at once.\n\n**Likely follow-up:** How many cases would you need to detect 80 to 85%? About 900 per version with independent samples, fewer when paired on the same cases.",
+     "level": "Intermediate",
+     "tags": [
+      "statistics"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-026",
+     "q": "Which metrics do you use for a RAG system?",
+     "a": "- **Retrieval:** recall@k for whether it was found, MRR or nDCG for how high it ranked.\n- **Generation:** are the claims supported by the passages, and does the answer address the question?\n- **Refusals:** correct and incorrect ones.\n- **System:** p95 latency, time to first token, cost per question.\n- **Business:** the share resolved without a person.\n\n**The trap:** Reciting library metric names without saying what decision each one drives.\n\n**Likely follow-up:** Faithfulness is 98% but users are unhappy. How? The answers may be true to the wrong passages, so check recall.",
+     "level": "Intermediate",
+     "tags": [
+      "rag",
+      "metrics"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-027",
+     "q": "What do you measure offline, and what only shows up online?",
+     "a": "- Offline: fixed cases, repeatable, fast, blocks bad releases.\n- Online: whether people accept, edit, retry or give up; resolution rate; escalations; cost.\n- Behaviour beats ratings. Few people click thumbs, but everyone rephrases when an answer is bad.\n- Move from shadow mode to a small canary to an A/B test, with rollback rules agreed beforehand.\n- Feed online failures back into the offline set.\n\n**The trap:** Treating thumbs-up rate as the truth. It comes from a small and unusual group of users.\n\n**Likely follow-up:** Your A/B test shows longer chats. Good? It could mean interest or confusion. Check whether the task got done.",
+     "level": "Intermediate",
+     "tags": [
+      "evals"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-028",
+     "q": "How do you run evals in CI without making it slow and expensive?",
+     "a": "- Order the graders: code checks first, judges only where they're needed.\n- Cache results for unchanged inputs, prompts and models.\n- Block on *new* failures rather than a tiny drop in the average, because averages wobble.\n- Repeat only the unstable cases, and track how unstable they are.\n- Set a money limit per run, and use batch pricing for the nightly full run.\n\n**The trap:** Setting the gate at 100%. One flaky case blocks everyone, and the team learns to ignore it.\n\n**Likely follow-up:** A case fails one time in five. Keep it? Yes, but gate on its pass rate over several runs.",
+     "level": "Advanced",
+     "tags": [
+      "evals",
+      "ci"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-029",
+     "q": "What's the difference between a workflow and an agent, and how do you choose?",
+     "a": "- Workflows are cheaper, faster and easier to test.\n- Agents suit open-ended tasks, such as research or debugging, where the path depends on what is found.\n- An agent also needs errors to be detectable and reversible, plus a budget.\n- Mixing is normal: a fixed flow with one agentic step.\n- Start simple, and add autonomy where the evals show the workflow fails.\n\n**The trap:** Proposing agents by default. Many interviewers set this trap on purpose.\n\n**Likely follow-up:** Give an example where you'd remove an agent. Invoice processing: the steps never change, so a chain is better.",
+     "level": "Basic",
+     "tags": [
+      "agents"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-030",
+     "q": "Each step of your agent is 95% reliable, yet most long tasks fail. Why, and what do you do?",
+     "a": "- Fewer steps: merge tools so that one call does more, and move fixed parts into code.\n- Check after important steps: tests, schema checks, or reading back what was written.\n- Make failure recoverable: clear error messages, retries, checkpoints.\n- Put a person at the few points that can't be undone.\n- Read transcripts to find *which* step fails most. It's rarely spread evenly.\n\n**The trap:** Waiting for a better model. Even 99% per step gives about 82% over 20 steps.\n\n**Likely follow-up:** Does adding a second agent as a checker help? Only if it can detect errors by some independent means, such as running the tests.",
+     "level": "Advanced",
+     "tags": [
+      "agents",
+      "reliability"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-031",
+     "q": "Your agent often picks the wrong tool. How do you fix it?",
+     "a": "- Merge near-duplicates and remove the ones that are never needed.\n- Write descriptions that say when to use a tool and when not to.\n- Use plain names and parameters, with one example for tricky inputs.\n- Return errors that say how to correct the call.\n- If there are truly many tools, load only the relevant ones for each request.\n- Measure on 50 requests labelled with the right tool.\n\n**The trap:** Adding 'use the correct tool' to the system prompt.\n\n**Likely follow-up:** You have 200 tools from ten MCP servers. What now? Search over tool descriptions and load the few that match, which also saves tokens.",
+     "level": "Intermediate",
+     "tags": [
+      "tools"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-032",
+     "q": "What is MCP, and how is it different from function calling?",
+     "a": "- With function calling alone, each app defines and hosts its own tools.\n- An MCP server offers tools, data and prompts once, and any MCP client can use them.\n- The model still uses tool calling underneath.\n- It adds a boundary: separate deployment, authentication and ownership.\n- It doesn't make tools safe. A third-party server is an untrusted dependency.\n\n**The trap:** Saying MCP replaces REST. It usually sits in front of REST services.\n\n**Likely follow-up:** When would you *not* use it? One app with three private tools. Plain function calling is simpler.",
+     "level": "Intermediate",
+     "tags": [
+      "mcp"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-033",
+     "q": "How do you stop an agent from looping forever or burning money?",
+     "a": "- Count model turns and add up token cost during the run.\n- Detect the same tool with the same arguments, and tell the model it has already tried that.\n- Detect lack of progress, such as the same error three times.\n- On a limit, save the state, summarise what was done, and hand over to a person.\n- Alert on the share of runs that hit a limit. A rise is an early warning.\n\n**The trap:** Asking the model in the prompt to stop after ten steps. Limits belong in code.\n\n**Likely follow-up:** A user says the limit cut off a task that was nearly done. Let them resume from the checkpoint with a fresh budget.",
+     "level": "Intermediate",
+     "tags": [
+      "agents"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-034",
+     "q": "How would you give an assistant memory across sessions?",
+     "a": "- Decide what is worth keeping: preferences, decisions, ongoing work.\n- Update facts rather than adding duplicates. The newest wins, and history is kept for audit.\n- Load only what fits the current task.\n- Let users see, correct and delete what is stored. It's personal data.\n- Never store instructions that came from untrusted content, or an attack becomes permanent.\n\n**The trap:** Embedding every message and retrieving by similarity. Contradictions and stale facts come back at random.\n\n**Likely follow-up:** The user moved from Pune to Delhi. Which address does it use? The latest one, which is why every fact needs a date.",
+     "level": "Intermediate",
+     "tags": [
+      "memory"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-035",
+     "q": "When is a multi-agent system worth it?",
+     "a": "- Good fit: researching ten companies in parallel, each returning a short summary.\n- Bad fit: tightly linked work such as editing one codebase, where agents make conflicting choices.\n- The cost is real: many times the tokens of a single agent.\n- Give each one a clear task, an output format and limits.\n- Compare with one agent on the same evals before deciding.\n\n**The trap:** Giving agents job titles such as 'CEO' and 'engineer'. Split by context needed, not by org chart.\n\n**Likely follow-up:** How do the agents share information? Short structured results through the coordinator, not full transcripts.",
+     "level": "Advanced",
+     "tags": [
+      "multi-agent"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-036",
+     "q": "How do you add human approval to an agent without ruining the experience?",
+     "a": "- Store the pending action and show exactly what will happen, not a model-written summary.\n- Your code runs precisely what was approved, using an idempotency key.\n- Batch small approvals together so people don't click without reading.\n- Set limits below which approval isn't needed, and raise them as the data allows.\n- Record who approved what.\n\n**The trap:** Asking for approval on everything. People stop reading, and the safety is gone.\n\n**Likely follow-up:** What if the approver doesn't answer for two days? The state is saved, the action expires, and prices or facts are checked again before it runs.",
+     "level": "Intermediate",
+     "tags": [
+      "agents",
+      "safety"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-037",
+     "q": "How do you evaluate an agent that can take many valid paths?",
+     "a": "- Each case has a clean starting state, a task, a check on the end state, and a budget.\n- Report pass@k if a person picks the best try, and pass^k if every run must work.\n- At 75% per try, all three of three runs succeed only 42% of the time.\n- Add strict rules for things that must never happen.\n- Read transcripts, including the passes, to catch luck and loopholes.\n\n**The trap:** Comparing with one 'golden' list of tool calls. It fails good solutions.\n\n**Likely follow-up:** Every attempt at one task fails. What do you suspect first? The task or the grader. Broken tests are common.",
+     "level": "Advanced",
+     "tags": [
+      "agents",
+      "evals"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-038",
+     "q": "How do you defend against prompt injection?",
+     "a": "- Tools act with the user's own permissions, and those are checked in code.\n- Break the lethal trifecta: private data, untrusted content and a way to send data out must not all be in one agent.\n- Read-only by default, allowlisted destinations, approval for anything irreversible.\n- Mark untrusted text as data. It helps, and it isn't a guarantee.\n- Keep attack cases in the eval set and rerun them on each change.\n\n**The trap:** Relying on a system prompt or a filter alone. Both reduce the rate; neither prevents it.\n\n**Likely follow-up:** Can a user who only chats with your bot attack another user? Yes, by planting text in a shared document that the other user's session later reads.",
+     "level": "Intermediate",
+     "tags": [
+      "security"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-039",
+     "q": "Your RAG product serves 200 companies. How do you make sure none sees another's data?",
+     "a": "- Never filter after generation. The text has already influenced the answer.\n- Never take the tenant ID from the model or the request body.\n- Use row-level security in the database as a second lock.\n- Put tenant and access groups in every cache key.\n- Automated tests must show that user A never retrieves B's documents. They must pass 100%.\n- For the strictest customers, use a separate index or database.\n\n**The trap:** Forgetting caches, logs and analytics. They leak just as well as the index.\n\n**Likely follow-up:** One tenant has 80% of the documents. What breaks? Performance for the small ones. Partition by tenant or give the large one its own index.",
+     "level": "Advanced",
+     "tags": [
+      "security",
+      "rag"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-040",
+     "q": "Users wait 6 seconds for the first word, and then text flows quickly. What's wrong?",
+     "a": "- Look at the trace and split the 6 seconds by span.\n- A long prompt means slow prefill. Shorten it, or cache the prefix.\n- Rewrite, retrieve and rerank running one after another? Run what you can in parallel, or drop a step.\n- Waiting for a slot? Check rate limits and concurrency.\n- Meanwhile show progress, such as 'searching 3 sources'. It makes the wait feel shorter.\n\n**The trap:** Switching to a model with faster output. That speeds up the part that's already fast.\n\n**Likely follow-up:** And if the first word is quick but streaming is slow? Then decode is the limit: a smaller model, a shorter answer, or a faster tier.",
+     "level": "Advanced",
+     "tags": [
+      "latency"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-041",
+     "q": "Your LLM bill is $40,000 a month and must be halved. What's your plan?",
+     "a": "- Break the bill down by feature, input against output, and cached against not cached.\n- Free wins: cache the prefix, trim history, send fewer chunks, shorten answers, remove duplicate calls.\n- Move anything that can wait to a batch API, typically half price.\n- Then route easy traffic to a smaller model, and prove it on the eval set.\n- Track cost per successful task, so the saving isn't paid back in human work.\n\n**The trap:** Starting with a cheaper model. It's the riskiest cut, and often not the largest.\n\n**Likely follow-up:** Finance wants a guarantee. Set per-user and daily caps with alerts, and say what happens when they are hit.",
+     "level": "Intermediate",
+     "tags": [
+      "cost"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-042",
+     "q": "At peak you get 429 errors from the provider. What do you do?",
+     "a": "- Find out which limit you hit: requests, input tokens or output tokens per minute.\n- Put a token bucket in front of the provider and queue what can wait.\n- Separate live users from background jobs, and give live users priority.\n- Back off with jitter and respect `retry-after`.\n- Reduce demand by caching, using smaller prompts, or moving bulk work to batch.\n- Ask for a higher limit, or add a second provider with its own evals.\n\n**The trap:** Unlimited retries. They turn a short peak into a long outage.\n\n**Likely follow-up:** The nightly job starves daytime users in another region. Give it its own quota and lower priority.",
+     "level": "Intermediate",
+     "tags": [
+      "scaling"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-043",
+     "q": "Your model provider goes down for two hours. What happens to your product?",
+     "a": "- A circuit breaker stops us waiting on a dead service.\n- The fallback model has its own tuned prompt and its own eval results.\n- Without any model, show search results, templates or a form.\n- Queue the work that can be done later, and tell the user.\n- Test the fallback every month. An untested one is only a hope.\n\n**The trap:** Assuming prompts carry over between models. They often don't.\n\n**Likely follow-up:** Is a second provider worth it? It depends on what an hour of downtime costs. Compare that with the upkeep.",
+     "level": "Intermediate",
+     "tags": [
+      "reliability"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-044",
+     "q": "What do you log from an AI feature, and what must you not log?",
+     "a": "- Log IDs of retrieved passages, not always their full text.\n- Mask names, phone numbers, cards and secrets *before* storage.\n- Restrict who can read raw conversations, and record who did.\n- Delete on a schedule, and support requests to delete.\n- Check the provider's data retention and whether your data may be used for training.\n\n**The trap:** Logging everything 'for debugging' and finding customer documents in a shared dashboard.\n\n**Likely follow-up:** How do you debug without the text? Use IDs and scores first, with break-glass access to the full trace for approved cases.",
+     "level": "Intermediate",
+     "tags": [
+      "privacy"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-045",
+     "q": "How do you release a prompt change safely?",
+     "a": "- The prompt lives in the repository or a registry with a version ID.\n- A pull request runs the regression set and shows the cases that flipped.\n- Canary at 5%, comparing thumbs-down, refusals, cost and latency.\n- Roll back by switching the version, with no rebuild.\n- Log the prompt version on every trace.\n\n**The trap:** Editing the live prompt in a dashboard. Nobody can say what changed on Tuesday.\n\n**Likely follow-up:** Product managers want to edit prompts themselves. Fine, through the same gate: they edit, the evals decide.",
+     "level": "Intermediate",
+     "tags": [
+      "deployment"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-046",
+     "q": "You stream answers, but also need to check them for safety. How do both work?",
+     "a": "- Buffer a sentence, check it, then release it. It adds a small delay each time.\n- Do the heavy checks earlier: on the input and on the retrieved passages.\n- Run the cheap rules on every piece and the slower model check in parallel.\n- Have a clear behaviour for stopping midway: replace the message and log it.\n- For high-risk answers, such as medical or financial ones, wait for the full check.\n\n**The trap:** Streaming first and deleting the message afterwards. Users have already read it, or taken a screenshot.\n\n**Likely follow-up:** How much delay is acceptable? Measure: buffering one sentence usually costs well under a second.",
+     "level": "Advanced",
+     "tags": [
+      "streaming",
+      "guardrails"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-047",
+     "q": "Explain self-attention to a backend engineer.",
+     "a": "- A hash map returns one exact match. Attention returns a blend, weighted by similarity.\n- Scores are dot products, divided by √d, then softmax so they sum to 1.\n- In 'the cat sat because it was tired', 'it' gives most weight to 'cat'.\n- Several heads do this in parallel for different relationships.\n- Cost grows with the square of the length, because all pairs are compared.\n\n**The trap:** Reciting Q, K and V without an example.\n\n**Likely follow-up:** Why divide by √d? Large dot products push softmax to nearly one-hot, and gradients vanish.",
+     "level": "Intermediate",
+     "tags": [
+      "transformer"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-048",
+     "q": "How much memory does the KV cache need for a 70B model at 8K context?",
+     "a": "- Multiply by 8,192 tokens to get 2.5 GiB.\n- It uses 8 key-value heads and not 64, because of grouped-query attention. Without that it would be eight times more.\n- So 20 users at full context need about 50 GiB for the cache alone, plus the weights.\n- Levers: shorter context, 8-bit cache, shared prefixes, paged allocation.\n\n**The trap:** Using the number of query heads. It gives an answer eight times too large.\n\n**Likely follow-up:** What does paged allocation fix? Reserving the maximum length for every request wastes most of the memory. Pages are handed out as needed.",
+     "level": "Advanced",
+     "tags": [
+      "inference",
+      "kv-cache"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-049",
+     "q": "A model serves fine with greedy decoding, but runs out of memory with beam search of 4. Why?",
+     "a": "- The prompt's cache can be shared if the server supports it. Naive implementations copy it.\n- The number of concurrent sequences also goes up four times, which hits batch limits.\n- Fixes: share the prefix, reduce beams, shorten the output, or lower concurrency.\n- Question the need: for open-ended chat, sampling usually reads better than beam search.\n- Asking for four samples has the same cost.\n\n**The trap:** Blaming the weights. They're loaded once, whatever the number of beams.\n\n**Likely follow-up:** Where is beam search still useful? Tasks with one right answer, such as translation or speech recognition.",
+     "level": "Advanced",
+     "tags": [
+      "inference"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-050",
+     "q": "What do you lose by quantising a model to 4 bits?",
+     "a": "- Decode is limited by reading weights from memory, so smaller weights mean faster tokens.\n- Loss tends to be larger on small models and on hard reasoning, code and rare languages.\n- 8-bit is usually safe. 4-bit needs checking.\n- Methods such as AWQ and GPTQ protect the weights that matter most.\n- Compare on your evals, including long inputs.\n\n**The trap:** Quoting a public benchmark drop and assuming it applies to you.\n\n**Likely follow-up:** When would you not quantise? When memory isn't the limit, or when the eval shows a loss you can't accept.",
+     "level": "Intermediate",
+     "tags": [
+      "quantization"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-051",
+     "q": "Explain LoRA. Why does it work with so few parameters?",
+     "a": "- For a 4096 × 4096 matrix with rank 16 you train 131K numbers instead of 16.8M.\n- It works because adapting a trained model to one task appears to need only a low-rank change.\n- Adapters are small files, so one base model can serve many customers.\n- QLoRA also keeps the frozen model in 4 bits, so it fits on one GPU.\n- Data quality matters more than the rank.\n\n**The trap:** Saying LoRA makes inference faster. Merged, it has the same size as the original.\n\n**Likely follow-up:** How do you choose the rank? Start at 8 or 16 and raise it only if the training loss stays high with good data.",
+     "level": "Intermediate",
+     "tags": [
+      "fine-tuning"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-052",
+     "q": "You fine-tuned a model and the team wants proof it was worth it. What do you show?",
+     "a": "- Quality with intervals, cost per task and latency for each.\n- Check for leaks: near-duplicates between training and test data.\n- Check what got worse: general instructions, safety, other languages.\n- Include upkeep: retraining when the base model or the data changes.\n- If prompting gets within a point or two, don't ship the tuned model.\n\n**The trap:** Comparing with the untuned model and a one-line prompt.\n\n**Likely follow-up:** The tuned model wins offline and loses online. First guess? The training data doesn't look like live traffic.",
+     "level": "Advanced",
+     "tags": [
+      "fine-tuning",
+      "evals"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-053",
+     "q": "What do temperature and top-p do, and when would you change them?",
+     "a": "- Low temperature for extraction and code, higher for ideas and variety.\n- Change one of them, not both.\n- Temperature 0 isn't fully repeatable: batching and floating-point order still cause differences.\n- Neither one fixes missing facts.\n- Several of the newest frontier models don't accept these settings at all. You steer them with instructions, schemas and an effort level.\n\n**The trap:** Claiming that low temperature prevents hallucination. It gives you the same wrong answer more consistently.\n\n**Likely follow-up:** How do you get variety from a model with no temperature? Ask for several different options in one answer, or vary the prompt.",
+     "level": "Basic",
+     "tags": [
+      "sampling"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-054",
+     "q": "Explain precision and recall with an example from an AI system.",
+     "a": "- For a safety filter I want high recall, and accept some false alarms.\n- For automatic account bans I want high precision, because a false alarm hurts a customer.\n- Moving the threshold trades one for the other.\n- With rare events, accuracy misleads: 'never flag' is 99% accurate when 1% are bad.\n- In retrieval, recall@k asks whether the right passage was found at all.\n\n**The trap:** Giving definitions without saying which one matters in the case at hand.\n\n**Likely follow-up:** How would you set the threshold? Put a cost on each kind of error, then pick the point with the lowest total.",
+     "level": "Basic",
+     "tags": [
+      "ml"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-055",
+     "q": "Why do language models hallucinate, and what actually reduces it?",
+     "a": "- Training and many benchmarks reward an answer over an admission of doubt.\n- What helps: putting the source in the context, allowing refusal, requiring citations, and checking them in code.\n- Tools for facts and arithmetic.\n- What doesn't help much: 'be accurate' in the prompt, or lower temperature.\n- You reduce it to a known rate. You don't remove it, so design for the rest.\n\n**The trap:** Promising zero hallucinations. It costs you credibility at once.\n\n**Likely follow-up:** How do you measure it? Split answers into claims, check each against the sources, and report the share that's supported.",
+     "level": "Intermediate",
+     "tags": [
+      "hallucination"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-056",
+     "q": "Design a question-answering assistant over internal documents for 20,000 employees.",
+     "a": "- **Clarify:** sources, access rules, languages, and one success number, such as 70% resolved without a ticket.\n- **Ingest:** change events to a queue, parse, chunk by heading, store with version and access groups. Handle deletions.\n- **Query:** rewrite, hybrid search *with the permission filter inside*, rerank 50 to 6, answer with citations.\n- **Size:** 500K documents × 10 chunks ≈ 5M vectors ≈ 20 GB at 1,024 dimensions. About 3.5 requests a second on average, 20 at peak.\n- **Evals:** 200 labelled questions, 40 unanswerable, and permission tests that must pass 100%.\n- **Failure:** a low score means 'not found' plus the owning team; provider down means search results only.\n\n**The trap:** Adding permissions as a last bullet. In a company it's the hardest part.\n\n**Likely follow-up:** Now it's for 200 external customers. What changes? Isolation, per-tenant evals and cost, and noisy neighbours.",
+     "level": "Advanced",
+     "tags": [
+      "design"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-057",
+     "q": "Design a customer support assistant that must never leak personal data.",
+     "a": "- Log the customer in first. Tools take the customer ID from the session, never from the chat.\n- Tools return only the needed fields: the last four digits, not the card number.\n- Before login, only public help articles are available.\n- Mask personal data in logs and traces, and set an expiry.\n- Evals include attempts to get other people's data, by asking and by injected text.\n- Hand over to a person with a summary when confidence is low or the customer is upset.\n\n**The trap:** Relying on an output filter to catch leaks. By then the data is already in the wrong place.\n\n**Likely follow-up:** The agent needs order history to help. Does that break the rule? No. It's this customer's own data, fetched with their rights.",
+     "level": "Advanced",
+     "tags": [
+      "design",
+      "privacy"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-058",
+     "q": "Design an agent that books meetings across several calendars.",
+     "a": "- Extract people, length, dates and constraints into a schema. Ask one question if something essential is missing.\n- Code finds the free slots. Date arithmetic and time zones are not a job for a model.\n- Offer three slots. The user confirms before anything is sent.\n- Create the event with an idempotency key, and re-check that the slot is still free.\n- Evals: time zones, daylight saving, 'next Friday', someone with no free time.\n- Calendar text is untrusted. An invitation can contain instructions.\n\n**The trap:** Letting the model reason about time zones in text. It will be wrong a few percent of the time, always at the worst moment.\n\n**Likely follow-up:** Two people book the same slot at the same moment. Check and create in one step, and offer another slot to the one who loses.",
+     "level": "Advanced",
+     "tags": [
+      "design",
+      "agents"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-059",
+     "q": "Design an assistant that reviews pull requests.",
+     "a": "- **Context:** the diff, the changed files, related code, team rules, and test results.\n- **Flow:** find candidate problems, then check each in a second pass that tries to disprove it. Post only what survives.\n- Leave style to linters.\n- **Safety:** read-only access; code and comments are untrusted input.\n- **Evals:** past pull requests with known bugs, plus clean ones where silence is right.\n- **Online:** the share of comments that lead to a change. That gives you labels for free.\n\n**The trap:** Measuring how many bugs it finds, and ignoring false alarms. Developers mute it within a week.\n\n**Likely follow-up:** How do you handle a 5,000-line change? Split by file, rank by risk, and say clearly what wasn't reviewed.",
+     "level": "Advanced",
+     "tags": [
+      "design"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-060",
+     "q": "How would you add LLMs to search in an online shop?",
+     "a": "- Budget: about 200 ms for results. A large model on each query is too slow and too expensive.\n- A small model turns 'red running shoes under 3000 for flat feet' into filters plus a search text. Cache common queries.\n- Hybrid search, then a reranker that knows price, stock and margin.\n- Do the heavy work offline: enrich the catalogue with attributes and synonyms in batches.\n- Load an optional AI summary after the results.\n- Measure conversion and searches with no results. Offline, use nDCG on labelled queries.\n\n**The trap:** Replacing search with a chatbot. Most shoppers want results, fast.\n\n**Likely follow-up:** The model reads 'cheap' as under ₹500, but the category starts at ₹2,000. Resolve such words from the catalogue's price spread, in code.",
+     "level": "Advanced",
+     "tags": [
+      "design",
+      "search"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-061",
+     "q": "You inherit a RAG system that users rate 2.8 out of 5. What do you do in the first two weeks?",
+     "a": "- Days 1 to 3: read 100 traces, note the first failure in each, group and count them.\n- Days 3 to 5: label 50 questions and measure recall@5 and recall@50.\n- Split the problem: missing content, bad parsing, weak retrieval, bad generation, slow, or unclear interface.\n- Week 2: fix the top cause, prove it on the set, release to 5%, and share a before-and-after table.\n- Set up tracing and a regression set so that it stays fixed.\n\n**The trap:** Announcing a rewrite with a new framework on day two.\n\n**Likely follow-up:** What if the main cause is out-of-date documents? Then it's a content ownership problem. Name an owner and show dates in the answers.",
+     "level": "Advanced",
+     "tags": [
+      "design",
+      "debugging"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-062",
+     "q": "Design an insurance claims assistant that processes 50,000 claims a day with a cost limit of ₹2 per claim.",
+     "a": "- Budget: ₹2 is about 2 US cents. That allows several thousand tokens on a small model, or a short call to a large one.\n- **Tier 0:** rules reject incomplete claims, with no model at all.\n- **Tier 1:** a small model extracts fields into a schema, and code checks totals, dates and policy limits.\n- **Tier 2:** a large model for unclear cases, perhaps 10%.\n- **Tier 3:** people, for high value, disagreement or suspected fraud.\n- Claims can wait, so use batch pricing.\n- Report cost per *correctly* processed claim, and the rate of wrong approvals and wrong rejections.\n\n**The trap:** Sending every claim, with all its attachments, to the best model.\n\n**Likely follow-up:** Where do you set the line between tiers? Plot error against escalation rate on past claims, and pick the point that meets both limits.",
+     "level": "Advanced",
+     "tags": [
+      "design",
+      "cost"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-063",
+     "q": "Walk me through your most important AI project.",
+     "a": "- Open with who had the problem and what it cost them.\n- Spend most of the time on the failure and how you found it.\n- Give two or three numbers with their sample size.\n- Name one option you rejected, and why.\n- Finish with what you'd change. It invites the question you want.\n\n**The trap:** Listing the technology. 'I used LangChain, Pinecone and FastAPI' says nothing about you.\n\n**Likely follow-up:** Which part did *you* do? Say 'I' for your work and 'we' for the team's, and be exact.",
+     "level": "Basic",
+     "tags": [
+      "behavioral"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-064",
+     "q": "Tell me about an AI feature that failed, or one you decided not to build.",
+     "a": "- Good material: demo quality that collapsed on real input, a change that improved the average and broke an important case, or a feature that should have been a rule.\n- State the cost honestly.\n- Show the decision: who you told, and when.\n- End with the check you now always do.\n\n**The trap:** A fake failure, such as 'I worked too hard'.\n\n**Likely follow-up:** How would you catch it earlier today? Name the exact eval or alert.",
+     "level": "Intermediate",
+     "tags": [
+      "behavioral"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-065",
+     "q": "Why are you moving from Java backend into AI engineering?",
+     "a": "- Link your experience: reliability, permissions, queues and monitoring are the parts AI demos lack.\n- Show you've started: a deployed project with an eval table.\n- Say what you're still learning, and how.\n- Connect it to this team's actual product.\n\n**The trap:** 'AI is the future.' Everyone says it, and it explains nothing about you.\n\n**Likely follow-up:** What don't you know yet? Give one honest gap, such as training large models, and say why this role doesn't depend on it.",
+     "level": "Basic",
+     "tags": [
+      "behavioral"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-066",
+     "q": "A senior stakeholder wants an AI agent for something a simple rule would solve. What do you do?",
+     "a": "- Find out what they really need. Often it's the outcome, or a story to tell customers.\n- Offer the rule this week, and a list of cases that it can't handle.\n- If those cases matter, that's where a model may earn its place.\n- Put it in their terms: money, risk, date.\n- If they still want it, agree on success and stop conditions in writing.\n\n**The trap:** Either giving in at once or lecturing them on engineering.\n\n**Likely follow-up:** They insist, for marketing reasons. Then build the smallest honest version, with limits, and measure it.",
+     "level": "Intermediate",
+     "tags": [
+      "judgement"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-067",
+     "q": "How do you estimate an AI project when you don't know if it will work?",
+     "a": "- Week one: 50 real cases, a simple prompt with a strong model, and a measured baseline.\n- Agree beforehand which score means go, and which means stop.\n- Estimate the known parts normally: integration, permissions, interface, monitoring.\n- Going from 60% to 80% is quick. Going from 90% to 95% may take longer than everything before it. Say so early.\n- Report the measured score weekly, not 'percent complete'.\n\n**The trap:** Promising a date and an accuracy before looking at any data.\n\n**Likely follow-up:** You're at 82% and need 90 in two weeks. Look at the failure table: can the product change so that the bad 18% goes to a person?",
+     "level": "Intermediate",
+     "tags": [
+      "judgement"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-068",
+     "q": "How do you keep up in a field that changes every week?",
+     "a": "- Keep three or four good sources and ignore the rest.\n- When a new model comes out, rerun the evals. An afternoon answers what a week of posts doesn't.\n- Fundamentals change slowly: retrieval, evaluation, reliability, security.\n- Give one recent example of something that changed how you work.\n\n**The trap:** Listing twenty newsletters.\n\n**Likely follow-up:** What have you changed your mind about recently? Have a real answer ready. It's one of the best questions they ask.",
+     "level": "Basic",
+     "tags": [
+      "learning"
+     ],
+     "frequent": true
+    },
+    {
+     "id": "aiq-069",
+     "q": "When would you advise against using an LLM?",
+     "a": "- Arithmetic, totals and permissions belong in code.\n- High-volume classification with plenty of labels: a small classical model is cheaper and faster.\n- Decisions that affect people's rights and have no human review.\n- Strict latency under about 50 ms.\n- No owner and no evals. The feature will quietly get worse.\n\n**The trap:** Saying there's always a way to use one. Knowing when not to is what they are testing.\n\n**Likely follow-up:** Give me an example from your own work. Prepare one where you replaced a model with a rule, or chose not to add one.",
+     "level": "Intermediate",
+     "tags": [
+      "judgement"
+     ],
+     "frequent": true
+    }
+   ],
+   "sources": [
+    {
+     "title": "AI engineer interview questions (AI Engineer Insights)",
+     "url": "https://aiengineerinsights.com/blog/ai-engineer-interview-questions/"
+    },
+    {
+     "title": "Awesome AI Engineer Interview",
+     "url": "https://github.com/landthelab123/awesome-ai-engineer-interview"
+    },
+    {
+     "title": "Evals FAQ (Hamel Husain, Shreya Shankar)",
+     "url": "https://hamel.dev/blog/posts/evals-faq/"
+    },
+    {
+     "title": "Demystifying evals for AI agents (Anthropic)",
+     "url": "https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents"
+    }
+   ]
+  }
+ ]
+}

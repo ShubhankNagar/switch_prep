@@ -1,34 +1,63 @@
-import { Component, computed, effect, inject, input, resource, signal, untracked } from '@angular/core';
+import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { keys } from '../core/catalog.service';
 import { ContentService } from '../core/content.service';
-import { QA } from '../core/models';
+import { QA, Subject } from '../core/models';
 import { ProgressService } from '../core/progress.service';
 import { RecentService } from '../core/recent.service';
+import { SeoService, plainText } from '../core/seo.service';
 import { MarkdownPipe } from '../shared/markdown.pipe';
 import { QaList } from '../shared/qa-list';
+import { PageFoot } from '../shared/page-foot';
 import { DoneToggle, PageState, ProgressBar, ReviseToggle } from '../shared/ui';
 import { Icon } from '../shared/icon';
 
 @Component({
   selector: 'app-subject',
-  imports: [Icon, RouterLink, NgTemplateOutlet, FormsModule, MarkdownPipe, QaList, DoneToggle, ReviseToggle, ProgressBar, PageState],
+  imports: [Icon, RouterLink, NgTemplateOutlet, FormsModule, MarkdownPipe, QaList, DoneToggle, ReviseToggle, ProgressBar, PageState, PageFoot],
   host: { '(document:keydown)': 'onKey($event)' },
   template: `
-    <a routerLink="/core" class="back">← Core subjects</a>
     @if (subject(); as s) {
-      <h1>{{ s.name }}</h1>
-      <p class="muted">{{ s.description }}</p>
-      <div class="tabs">
-        <button [class.active]="tab() === 'notes'" (click)="tab.set('notes')">Notes ({{ notesDone() }}/{{ s.notes.length }})</button>
-        <button [class.active]="tab() === 'qa'" (click)="tab.set('qa')">Interview Q&A ({{ qaDone() }}/{{ s.qa.length }})</button>
-        <button [class.active]="tab() === 'cards'" (click)="startCards()">Flashcards</button>
-      </div>
+      <a [routerLink]="mode() === 'overview' ? '/core' : ['/core', s.id]" class="back">← {{ mode() === 'overview' ? 'Core subjects' : s.name }}</a>
+      <h1>{{ heading() }}</h1>
+      @if (mode() === 'overview') { <p class="muted">{{ s.description }}</p> }
+      <nav class="tabs" [attr.aria-label]="s.name">
+        <a [routerLink]="['/core', s.id]" [class.active]="mode() === 'overview' || mode() === 'chapter'">Notes ({{ notesDone() }}/{{ s.notes.length }})</a>
+        <a [routerLink]="['/core', s.id, 'questions']" [class.active]="mode() === 'questions'">Interview Q&A ({{ qaDone() }}/{{ s.qa.length }})</a>
+        <a [routerLink]="['/core', s.id, 'flashcards']" [class.active]="mode() === 'flashcards'">Flashcards</a>
+      </nav>
 
-      @switch (tab()) {
-        @case ('notes') {
+      @switch (mode()) {
+        @case ('overview') {
+          <div class="subject-start">
+            @if (resumeChapter(); as n) {
+              <a class="btn primary" [routerLink]="chapterLink(n)">{{ notesDone() ? 'Continue' : 'Start' }}: {{ s.notes[n - 1].title }} <app-icon name="arrow-right" /></a>
+            }
+            <a class="btn" [routerLink]="['/core', s.id, 'questions']">Practise {{ coreCount() || s.qa.length }} {{ coreCount() ? 'core ' : '' }}questions</a>
+          </div>
+          @for (g of chapterLists(); track g.title) {
+            <h2 class="section-title">{{ g.title }}</h2>
+            <ol class="chapter-list card">
+              @for (i of g.items; track i) {
+                <li [class.done]="progress.isDone(noteKey(s.notes[i].id))">
+                  <app-done-toggle [key]="noteKey(s.notes[i].id)" section="core" />
+                  <a [routerLink]="chapterLink(i + 1)">{{ s.notes[i].title }}</a>
+                </li>
+              }
+            </ol>
+          }
+          @if (sample().length) {
+            <h2 class="section-title">Asked most often</h2>
+            <ul class="question-list card">
+              @for (q of sample(); track q.id) {
+                <li><a [routerLink]="['/core', s.id, 'questions']" [queryParams]="{ qa: q.id }">{{ q.q }}</a></li>
+              }
+            </ul>
+          }
+        }
+        @case ('chapter') {
           <div class="notes-layout">
             <nav class="toc card" aria-label="Chapters">
               @for (i of chapterGroups().core; track i) {
@@ -43,25 +72,24 @@ import { Icon } from '../shared/icon';
                 </details>
               }
               <ng-template #tocItem let-i>
-                <button [class.active]="noteIdx() === i" (click)="goChapter(i)">
+                <a [routerLink]="chapterLink(i + 1)" [class.active]="noteIdx() === i" [attr.aria-current]="noteIdx() === i ? 'page' : null">
                   <span [class.ok]="progress.isDone(noteKey(s.notes[i].id))">{{ progress.isDone(noteKey(s.notes[i].id)) ? '✓' : tocNum(i) }}</span>
                   {{ s.notes[i].title }}
-                </button>
+                </a>
               </ng-template>
             </nav>
             @if (s.notes[noteIdx()]; as n) {
               <article class="card md article">
-                <h2>{{ n.title }}</h2>
                 @if (guide(n.id); as g) {
                   <aside class="takeaways">
-                    <h3><app-icon name="target" />What to take away</h3>
+                    <h2><app-icon name="target" />What to take away</h2>
                     <ul>@for (t of g.takeaways; track $index) { <li [innerHTML]="t | md"></li> }</ul>
                   </aside>
                 }
                 <div [innerHTML]="n.content | md"></div>
                 @if (guide(n.id); as g) {
                   <section class="self-check">
-                    <h3><app-icon name="message" />Check yourself</h3>
+                    <h2><app-icon name="message" />Check yourself</h2>
                     <p class="muted small">Answer each out loud before revealing. Recalling beats re-reading.</p>
                     @for (c of g.check; track $index; let i = $index) {
                       <div class="check-q">
@@ -75,21 +103,17 @@ import { Icon } from '../shared/icon';
                 <div class="row actions">
                   <app-done-toggle [key]="noteKey(n.id)" section="core" label="Mark chapter read" doneLabel="Read" />
                   <app-revise-toggle [key]="noteKey(n.id)" section="core" [label]="true" />
-                  @if (nextChapter(); as next) {
-                    <button class="btn primary" (click)="goChapter(next)">Next chapter →</button>
-                  } @else {
-                    <button class="btn primary" (click)="tab.set('qa')">Go to Q&A →</button>
-                  }
                 </div>
               </article>
             }
           </div>
+          <app-page-foot [prev]="prevLink()" [next]="nextLink()" />
         }
-        @case ('qa') {
+        @case ('questions') {
           <div class="filters">
             <input type="search" placeholder="Search questions…" aria-label="Search questions"
                    [ngModel]="q()" (ngModelChange)="q.set($event); onlyId.set('')" />
-            <select [ngModel]="level()" (ngModelChange)="level.set($event)">
+            <select [ngModel]="level()" (ngModelChange)="level.set($event)" aria-label="Level">
               <option value="">All levels</option><option>Basic</option><option>Intermediate</option><option>Advanced</option>
             </select>
             <select [ngModel]="status()" (ngModelChange)="statusChoice.set($event)" aria-label="Which questions">
@@ -104,18 +128,24 @@ import { Icon } from '../shared/icon';
           <app-progress-bar [done]="qaDone()" [total]="s.qa.length" />
           @if (!onlyId() && (status() === 'core' || status() === 'core-todo')) {
             <p class="muted small">The {{ coreCount() }} core questions are the ones worth knowing cold.
-              <button class="link" (click)="statusChoice.set('')">Show all {{ s.qa.length }}</button></p>
+              The other {{ s.qa.length - coreCount() }} are at the end.</p>
           }
           @if (onlyId()) {
             <p class="banner">Showing one question. <button class="link" (click)="onlyId.set('')">Show all {{ s.qa.length }} questions</button></p>
           }
           <app-qa-list [items]="filtered()" [openIds]="onlyId() ? [onlyId()] : []" />
+          @if (rest().length) {
+            <details class="optional-group">
+              <summary>More questions (optional) · {{ rest().length }}</summary>
+              <app-qa-list [items]="rest()" />
+            </details>
+          }
+          <app-page-foot />
         }
-        @case ('cards') {
+        @case ('flashcards') {
           @if (card(); as c) {
-            <div class="flashcard card">
-              <p class="muted small">Card {{ cardPos() + 1 }} of {{ deck().length }} · unknown questions first
-                <span class="hide-sm"> · keys: Space to reveal, 1 knew it, 2 didn't</span></p>
+            <div class="flash-deck" [class.last]="cardPos() + 1 === deck().length"><div class="flashcard card" [class.flipped]="revealed()">
+              <p class="muted small">Card {{ cardPos() + 1 }} of {{ deck().length }}, unknown questions first<span class="hide-sm">. Keys: Space to reveal, 1 knew it, 2 didn't</span></p>
               <h2>{{ c.q }}</h2>
               @if (revealed()) {
                 @if (c.id && coaching.value()?.qa?.[c.id]; as s) {
@@ -129,7 +159,7 @@ import { Icon } from '../shared/icon';
               } @else {
                 <button class="btn primary" (click)="revealed.set(true)">Show answer</button>
               }
-            </div>
+            </div></div>
           } @else {
             <div class="card">
               <p>Deck finished. You knew {{ knewCount() }} of {{ deck().length }}.
@@ -145,30 +175,40 @@ import { Icon } from '../shared/icon';
         </section>
       }
     } @else {
-      <app-page-state [loading]="res.isLoading()" backLink="/core" backLabel="All core subjects" />
+      <app-page-state [loading]="res().isLoading()" backLink="/core" backLabel="All core subjects" />
     }
   `,
 })
 export class SubjectPage {
   protected progress = inject(ProgressService);
   private content = inject(ContentService);
-  private router = inject(Router);
   subject_ = input.required<string>({ alias: 'subject' });
-  /** Optional query params from plan links: ?view=qa, ?chapter=3 (1-based), ?filter=frequent-todo, ?qa=<id>. */
+  /** What to show of the subject: a chapter's address, 'questions' or 'flashcards'. Without it, the overview. */
   view = input<string>();
-  chapter = input<string>();
+  /** On the questions page: ?filter=frequent-todo and ?qa=<id>, from plan, search and revision links. */
   filter = input<string>();
   qa = input<string>();
-  protected res = resource({ loader: () => this.content.subjects() });
-  protected coaching = resource({ loader: () => this.content.coreCoaching() });
+  protected res = computed(() => this.content.subject(this.subject_()));
+  protected coaching = this.content.use(this.content.coreCoaching);
+  private slugs = computed(() => this.content.outline.value()?.core.find(s => s.id === this.subject_())?.notes.map(n => n.slug) ?? []);
+  protected noteIdx = computed(() => this.slugs().indexOf(this.view() ?? ''));
+  protected mode = computed<'overview' | 'chapter' | 'questions' | 'flashcards' | null>(() => {
+    const v = this.view();
+    return !v ? 'overview' : v === 'questions' || v === 'flashcards' ? v : this.noteIdx() >= 0 ? 'chapter' : null;
+  });
+  protected subject = computed(() => (this.mode() ? this.res().value() : undefined));
+  protected heading = computed(() => {
+    const s = this.subject();
+    switch (this.mode()) {
+      case 'chapter': return s?.notes[this.noteIdx()].title;
+      case 'questions': return `${s?.name} interview questions`;
+      case 'flashcards': return `${s?.name} flashcards`;
+      default: return s?.name;
+    }
+  });
   /** Revealed self-check answers in the current chapter. */
   protected checkOpen = signal<Set<number>>(new Set());
 
-  protected subject = computed(() => (this.res.value() ?? []).find(s => s.id === this.subject_()));
-  protected tab = signal<'notes' | 'qa' | 'cards'>('notes');
-  /** The chapter picked through the address; without one the first core chapter opens. */
-  private chosenIdx = signal<number | null>(null);
-  protected noteIdx = computed(() => this.chosenIdx() ?? this.chapterGroups().core[0] ?? 0);
   protected q = signal('');
   protected level = signal('');
   /** null means "not chosen": the list then starts on the core questions when the subject has any. */
@@ -179,34 +219,57 @@ export class SubjectPage {
 
   constructor() {
     effect(() => {
-      this.subject_(); // another subject reuses this component: start on its notes, not the old deck
-      const view = this.view();
-      const chapter = Number(this.chapter());
       const filter = this.filter();
       const qa = this.qa();
       untracked(() => {
         this.statusChoice.set(filter === 'frequent-todo' ? 'core-todo' : filter === 'frequent' ? 'core' : filter ?? null);
         this.onlyId.set(qa ?? '');
-        if (view === 'qa' || view === 'cards' || qa) this.tab.set('qa');
-        else this.tab.set('notes');
-        this.chosenIdx.set(chapter > 0 ? chapter - 1 : null);
+      });
+    });
+    effect(() => {
+      this.subject_(); // another subject or chapter reuses this component
+      this.view();
+      untracked(() => {
         this.checkOpen.set(new Set());
         this.q.set('');
-        this.deck.set([]);
+        if (this.mode() === 'flashcards') this.startCards();
       });
+    });
+    inject(SeoService).describe(() => {
+      const s = this.subject();
+      if (!s) return { noindex: true };
+      const crumbs: [string, string][] = [['Core subjects', '/core'], [s.name, `/core/${s.id}`]];
+      switch (this.mode()) {
+        case 'chapter': {
+          const n = s.notes[this.noteIdx()];
+          return { title: `${n.title}: ${s.name} interview notes`, crumbs, description: plainText(this.guide(n.id)?.takeaways.join(' ') ?? n.content),
+            schema: [{ '@type': 'TechArticle', headline: n.title, about: s.name, inLanguage: 'en', isAccessibleForFree: true }] };
+        }
+        case 'questions': return { title: `${s.qa.length} ${s.name} interview questions and answers`, crumbs,
+          description: plainText(`${s.qa.length} ${s.name} questions with a short answer to say first and the full explanation. ${s.qa.slice(0, 3).map(q => q.q).join(' ')}`),
+          schema: [this.flashcardSchema(s)] };
+        case 'flashcards': return { title: `${s.name} flashcards`, noindex: true };
+        default: return { title: `${s.name} interview preparation: notes and ${s.qa.length} questions`, description: plainText(s.description) };
+      }
     });
     inject(RecentService).track(() => {
       const s = this.subject();
-      if (!s) return undefined;
-      return this.tab() === 'notes' && s.notes[this.noteIdx()] ? `${s.notes[this.noteIdx()].title} · ${s.name}` : s.name;
+      return s && (this.mode() === 'chapter' ? `${this.heading()} · ${s.name}` : this.heading());
     });
   }
 
-  /** Chapters go through the address, so refresh, back and shared links keep the reader's place. */
-  goChapter(i: number) {
-    void this.router.navigate(['/core', this.subject_()], { queryParams: { chapter: i + 1 } });
+  private flashcardSchema(s: Subject) {
+    return {
+      '@type': 'Quiz', name: `${s.name} interview questions`, about: { '@type': 'Thing', name: s.name },
+      hasPart: this.filtered().map(q => ({
+        '@type': 'Question', eduQuestionType: 'Flashcard', text: plainText(q.q, 300),
+        acceptedAnswer: { '@type': 'Answer', text: plainText(this.coaching.value()?.qa[q.id ?? ''] ?? q.a, 400) },
+      })),
+    };
   }
 
+  /** `n` counts from 1, so that the template can test it. */
+  chapterLink(n: number) { return ['/core', this.subject_(), this.slugs()[n - 1]]; }
   noteKey(id: string) { return keys.note(this.subject_(), id); }
   private coreQa = computed(() => new Set(this.coaching.value()?.core ?? []));
   protected coreCount = computed(() => (this.subject()?.qa ?? []).filter(q => this.coreQa().has(q.id ?? '')).length);
@@ -223,6 +286,30 @@ export class SubjectPage {
     return [...g.core, ...g.optional].indexOf(i) + 1;
   }
   isCoreChapter(i: number) { return this.chapterGroups().core.includes(i); }
+  protected chapterLists = computed(() => {
+    const { core, optional } = this.chapterGroups();
+    return [{ title: 'Chapters', items: core.length ? core : optional }, { title: 'More chapters (optional)', items: core.length ? optional : [] }]
+      .filter(g => g.items.length);
+  });
+  /** The first chapter still to read, counted from 1. */
+  protected resumeChapter = computed(() => {
+    const { core, optional } = this.chapterGroups();
+    const all = core.length ? core : optional;
+    const open = all.find(i => !this.progress.isDone(this.noteKey(this.subject()!.notes[i].id)));
+    return (open ?? all[0] ?? -1) + 1;
+  });
+  protected sample = computed(() => (this.subject()?.qa ?? []).filter(q => this.coreQa().has(q.id ?? '')).slice(0, 8));
+  private toLink(i: number | undefined) {
+    const n = i === undefined ? undefined : this.subject()?.notes[i];
+    return n && { title: n.title, link: `/core/${this.subject_()}/${this.slugs()[i!]}` };
+  }
+  protected prevLink = computed(() => {
+    const { core } = this.chapterGroups();
+    const pos = core.indexOf(this.noteIdx());
+    return this.toLink(pos >= 0 ? core[pos - 1] : this.noteIdx() - 1);
+  });
+  protected nextLink = computed(() => this.toLink(this.nextChapter())
+    ?? { title: `${this.subject()?.name} interview questions`, link: `/core/${this.subject_()}/questions` });
   /** Within the core chapters, next goes to the next core chapter; elsewhere, to the next chapter in order. */
   protected nextChapter = computed(() => {
     const { core } = this.chapterGroups();
@@ -257,6 +344,12 @@ export class SubjectPage {
     });
   });
 
+  /** The questions outside the core set, listed at the end while no filter is used. */
+  protected rest = computed(() => {
+    if (this.status() !== 'core' || this.q() || this.level() || this.onlyId()) return [];
+    return (this.subject()?.qa ?? []).filter(item => !this.coreQa().has(item.id ?? ''));
+  });
+
   // flashcards
   protected deck = signal<QA[]>([]);
   protected cardPos = signal(0);
@@ -272,7 +365,6 @@ export class SubjectPage {
     this.cardPos.set(0);
     this.knewCount.set(0);
     this.revealed.set(false);
-    this.tab.set('cards');
   }
 
   answerCard(knew: boolean) {
@@ -287,7 +379,7 @@ export class SubjectPage {
 
   /** Flashcard shortcuts: Space or Enter reveals, 1 = knew it, 2 = didn't. */
   onKey(e: KeyboardEvent) {
-    if (this.tab() !== 'cards' || !this.card() || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (this.mode() !== 'flashcards' || !this.card() || e.ctrlKey || e.metaKey || e.altKey) return;
     const target = e.target as HTMLElement | null;
     if (target?.closest('input, textarea, select, button, a')) return;
     if (!this.revealed() && (e.key === ' ' || e.key === 'Enter')) {

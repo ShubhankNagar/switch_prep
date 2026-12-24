@@ -2,7 +2,7 @@
 
 Base URL: same origin (`/api`), or the address in `window.SWITCHPREP_API` when the site is hosted apart from the API.
 JSON in and out. All endpoints except `/api/auth/**` and `/actuator/health/**` need `Authorization: Bearer <token>`.
-Errors look like `{"error": "message"}`.
+Errors look like `{"error": "message"}`. `429` with `Retry-After` means too many requests in a minute (600 per account, 30 sign-ins per address).
 
 | Method | Path | Body | Returns |
 |---|---|---|---|

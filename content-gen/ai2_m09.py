@@ -177,10 +177,10 @@ def answer(question, k=5):
     context = "\n\n".join(f'<doc id="doc-{n}" source="{c["source"]}">\n{c["text"]}\n</doc>'
                           for n, c in enumerate(chunks, 1))
     msg = llm.messages.create(
-        model="claude-sonnet-4-5", max_tokens=700, temperature=0.2, system=SYSTEM,
+        model="claude-sonnet-5-6", max_tokens=4000, system=SYSTEM,
         messages=[{"role": "user",
                    "content": f"<documents>\n{context}\n</documents>\n\nQuestion: {question}"}])
-    return {"answer": msg.content[0].text,
+    return {"answer": "".join(b.text for b in msg.content if b.type == "text"),
             "sources": [(f"doc-{n}", c["source"], round(c["score"], 3))
                         for n, c in enumerate(chunks, 1)],
             "usage": msg.usage}
@@ -191,7 +191,7 @@ if __name__ == "__main__":
     print(res["answer"]); print(res["sources"])
 ```
 
-That's a working RAG system. Notice the decisions baked in: chunk size, overlap, embedding model, k, prompt wording, temperature. Each is a tunable parameter you'll evaluate later.
+That's a working RAG system. Notice the decisions baked in: chunk size, overlap, embedding model, k, prompt wording, model. Each is a tunable parameter you'll evaluate later.
 
 ### Step 5: Wrap it in an API
 
@@ -222,7 +222,7 @@ store = Chroma(collection_name="kb", embedding_function=HuggingFaceEmbeddings(
 retriever = store.as_retriever(search_kwargs={"k": 5})
 prompt = ChatPromptTemplate.from_messages([("system", SYSTEM),
     ("human", "<documents>{context}</documents>\n\nQuestion: {question}")])
-model = ChatAnthropic(model="claude-sonnet-4-5")
+model = ChatAnthropic(model="claude-sonnet-5-6")
 
 def rag(question):
     docs = retriever.invoke(question)
@@ -573,7 +573,7 @@ Add a check after generation, especially for risky domains:
 3. The question had a false premise ("Why was the Bangalore office closed?").
 4. Long context; the relevant fact was buried.
 5. The model's prior knowledge overrode the context (e.g. public info about a similarly named product).
-6. High temperature or an instruction to "always give an answer".
+6. An instruction to "always give an answer".
 
 ### Key takeaways
 - Faithfulness (supported by sources) and correctness are different; measure both.
